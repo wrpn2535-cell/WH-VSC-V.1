@@ -1,0 +1,103 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', 'Sarabun', system-ui, -apple-system, sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04";
+  }
+
+  .font-thai {
+    font-family: 'Sarabun', 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  .font-mono-tabular {
+    font-family: 'JetBrains Mono', 'Sarabun', monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Exact FM-WH-002 Print Styles */
+.fm-document-sheet {
+  font-family: 'Sarabun', sans-serif;
+  color: #000000;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.fm-document-sheet.variant-long {
+  width: 210mm;
+  min-height: 297mm;
+  padding: 10mm 11mm 10mm 11mm;
+}
+
+.fm-document-sheet.variant-short {
+  width: 297mm;
+  min-height: 210mm;
+  padding: 9mm 11mm 9mm 11mm;
+}
+
+/* 6.5 cm x 5.7 cm Warehouse Sticker Sheet */
+.sticker-sheet {
+  width: 6.5cm;
+  height: 5.7cm;
+  padding: 1.4mm;
+  box-sizing: border-box;
+  background: #ffffff;
+  color: #000000;
+  font-family: 'Sarabun', sans-serif;
+  overflow: hidden;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+  }
+
+  .fm-document-sheet {
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .fm-document-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .sticker-sheet {
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    page-break-after: always;
+    break-after: page;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .sticker-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+}

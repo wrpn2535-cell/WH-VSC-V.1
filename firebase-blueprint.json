@@ -1,0 +1,207 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated Google user profile linked to company backup access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member", "admin"],
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Explicit administrator privilege grant document keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "BackupSnapshot": {
+      "title": "BackupSnapshot",
+      "description": "Metadata document for a full system backup synced from V:\\7. DATA raw material\\RM to Firebase Firestore.",
+      "type": "object",
+      "properties": {
+        "backupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "ownerEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "folderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "trigger": {
+          "type": "string",
+          "enum": ["auto", "manual"],
+          "maxLength": 20
+        },
+        "storageTarget": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "chunkCount": {
+          "type": "integer"
+        },
+        "totalMaterials": {
+          "type": "integer"
+        },
+        "totalRequisitions": {
+          "type": "integer"
+        },
+        "totalUsers": {
+          "type": "integer"
+        },
+        "sizeBytes": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "backupId",
+        "ownerId",
+        "ownerEmail",
+        "fileName",
+        "folderName",
+        "trigger",
+        "storageTarget",
+        "chunkCount",
+        "totalMaterials",
+        "totalRequisitions",
+        "totalUsers",
+        "sizeBytes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BackupChunk": {
+      "title": "BackupChunk",
+      "description": "Bounded payload chunk belonging to a parent BackupSnapshot (< 600 KB per document).",
+      "type": "object",
+      "properties": {
+        "backupId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "chunkIndex": {
+          "type": "integer"
+        },
+        "payloadPart": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["backupId", "ownerId", "chunkIndex", "payloadPart", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user profiles keyed by Firebase Auth UID (owner or admin access only)."
+    },
+    "/admins/{userId}": {
+      "schema": {
+        "$ref": "#/entities/AdminGrant"
+      },
+      "description": "Administrator privilege registry checked by Firestore security rules."
+    },
+    "/backups/{backupId}": {
+      "schema": {
+        "$ref": "#/entities/BackupSnapshot"
+      },
+      "description": "Cloud backup snapshots mirrored alongside V:\\7. DATA raw material\\RM."
+    },
+    "/backups/{backupId}/chunks/{chunkId}": {
+      "schema": {
+        "$ref": "#/entities/BackupChunk"
+      },
+      "description": "Subcollection storing serialized backup chunks safely within Firestore 1 MiB document limits."
+    }
+  }
+}

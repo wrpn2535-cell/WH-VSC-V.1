@@ -1,0 +1,6 @@
+{
+  "name": "ระบบใบเบิกวัตถุดิบทางตรง FM-WH-002",
+  "description": "ระบบบริหารจัดการและออกใบเบิกวัตถุดิบทางตรง (FM-WH-002 Rev.03) แบบออฟไลน์ในองค์กร พร้อมระบบค้นหาวัตถุดิบ พิมพ์เอกสาร ส่งออก Excel จัดการสิทธิ์ผู้ใช้ และสำรองข้อมูลอัตโนมัติรายวัน",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
