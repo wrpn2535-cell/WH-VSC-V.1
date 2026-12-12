@@ -127,9 +127,23 @@ export function AuthGate({
               </h1>
               <p className="text-xs text-slate-500">
                 {isStandalone
-                  ? 'โหมดไฟล์เครื่องเฉพาะจุด (ไม่พบเซิร์ฟเวอร์)'
+                  ? 'โหมดไฟล์เครื่องเฉพาะจุด / โฟลเดอร์กลาง'
                   : 'ระบบออนไลน์ภายในองค์กร · เซิร์ฟเวอร์กลางเดียวกัน'}
               </p>
+              {isStandalone && typeof window !== 'undefined' && window.location.protocol !== 'file:' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    api.enableServerMode();
+                    if (onSharedFolderChanged) {
+                      void onSharedFolderChanged();
+                    }
+                  }}
+                  className="text-[11px] text-blue-700 hover:underline mt-0.5 cursor-pointer"
+                >
+                  สลับกลับไปเชื่อมต่อเซิร์ฟเวอร์กลางออนไลน์
+                </button>
+              ) : null}
             </div>
           </div>
         </div>

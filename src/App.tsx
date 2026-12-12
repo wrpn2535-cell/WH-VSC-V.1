@@ -48,6 +48,7 @@ const TAB_TITLES: Record<ActiveTab, string> = {
 export default function App() {
   const [bootChecked, setBootChecked] = useState(false);
   const [bootError, setBootError] = useState('');
+  const [serverUrlInput, setServerUrlInput] = useState(() => api.getServerBaseUrl());
   const [needsBootstrap, setNeedsBootstrap] = useState(false);
   const [hasEnvAdminPasscode, setHasEnvAdminPasscode] = useState(false);
   const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
@@ -268,15 +269,77 @@ export default function App() {
   if (bootError) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="max-w-sm w-full bg-white border border-slate-200 rounded-xl p-6 text-center space-y-4">
-          <div className="text-sm font-semibold text-rose-700">{bootError}</div>
-          <button
-            type="button"
-            onClick={() => void refreshAuthStatus()}
-            className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer"
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="text-center space-y-1.5">
+            <div className="text-sm font-bold text-rose-700">{bootError}</div>
+            <p className="text-xs text-slate-600 leading-relaxed">
+              หากขึ้น <span className="font-mono-tabular font-semibold">404</span> แสดงว่า URL
+              ที่เปิดอยู่แสดงเฉพาะหน้าเว็บ (ยังไม่ได้รันไฟล์เซิร์ฟเวอร์กลาง{' '}
+              <span className="font-mono-tabular">server.ts</span> /{' '}
+              <span className="font-mono-tabular">server.cjs</span>)
+            </p>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              api.setServerBaseUrl(serverUrlInput);
+              void refreshAuthStatus();
+            }}
+            className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5 text-left"
           >
-            ลองเชื่อมต่อใหม่
-          </button>
+            <label className="block text-xs font-semibold text-slate-800">
+              เชื่อมต่อ URL ของ Node.js Server กลาง (ถ้ามี)
+            </label>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={serverUrlInput}
+                onChange={(e) => setServerUrlInput(e.target.value)}
+                placeholder="เช่น http://192.168.1.100:3000"
+                className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:border-slate-900"
+              />
+              <button
+                type="submit"
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md shrink-0 cursor-pointer"
+              >
+                เชื่อมต่อ
+              </button>
+            </div>
+            {api.getServerBaseUrl() ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setServerUrlInput('');
+                  api.setServerBaseUrl('');
+                  void refreshAuthStatus();
+                }}
+                className="text-[11px] text-slate-500 hover:text-slate-900 underline cursor-pointer"
+              >
+                ล้างค่า URL ที่ตั้งไว้ (ใช้เซิร์ฟเวอร์ปัจจุบัน)
+              </button>
+            ) : null}
+          </form>
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <button
+              type="button"
+              onClick={() => void refreshAuthStatus()}
+              className="flex-1 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer"
+            >
+              ลองเชื่อมต่อใหม่
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                api.enableStandaloneMode();
+                void refreshAuthStatus();
+              }}
+              className="flex-1 px-4 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+            >
+              ใช้โหมดโฟลเดอร์กลาง (V:\7. DATA raw material\RM)
+            </button>
+          </div>
         </div>
       </div>
     );

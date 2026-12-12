@@ -12,9 +12,40 @@ import type {
 
 export type RuntimeMode = 'server' | 'standalone';
 
+const SERVER_URL_STORAGE_KEY = 'fm_wh_002_server_url';
+const FORCE_STANDALONE_KEY = 'fm_wh_002_force_standalone';
+
+function normalizeServerBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `http://${trimmed}`;
+}
+
+function readStoredServerBaseUrl(): string {
+  try {
+    if (typeof window === 'undefined') return '';
+    return normalizeServerBaseUrl(window.localStorage.getItem(SERVER_URL_STORAGE_KEY) || '');
+  } catch {
+    return '';
+  }
+}
+
+function readForceStandalone(): boolean {
+  try {
+    if (typeof window === 'undefined') return false;
+    return window.localStorage.getItem(FORCE_STANDALONE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 let memoryToken: string | null = null;
 let runtimeMode: RuntimeMode =
-  typeof window !== 'undefined' && window.location.protocol === 'file:' ? 'standalone' : 'server';
+  typeof window !== 'undefined' &&
+  (window.location.protocol === 'file:' || readForceStandalone())
+    ? 'standalone'
+    : 'server';
 
 export function setAuthToken(token: string | null): void {
   memoryToken = token;
@@ -28,6 +59,12 @@ export function getRuntimeMode(): RuntimeMode {
   return runtimeMode;
 }
 
+function resolveApiUrl(path: string): string {
+  const base = readStoredServerBaseUrl();
+  if (!base) return path;
+  return `${base}${path.startsWith('/') ? path : `/${path}`}`;
+}
+
 async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   const headers = new Headers(options.headers);
   if (memoryToken) {
@@ -37,7 +74,7 @@ async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(url, { ...options, headers, cache: 'no-store' });
+  const res = await fetch(resolveApiUrl(url), { ...options, headers, cache: 'no-store' });
   if (!res.ok) {
     let errMsg = `เกิดข้อผิดพลาด (${res.status})`;
     try {
@@ -56,7 +93,7 @@ async function downloadBlob(url: string, fallbackFileName: string): Promise<void
   if (memoryToken) {
     headers.set('Authorization', `Bearer ${memoryToken}`);
   }
-  const res = await fetch(url, { headers });
+  const res = await fetch(resolveApiUrl(url), { headers });
   if (!res.ok) {
     let errMsg = `ไม่สามารถดาวน์โหลดไฟล์ได้ (${res.status})`;
     try {
@@ -84,6 +121,48 @@ async function downloadBlob(url: string, fallbackFileName: string): Promise<void
 export const api = {
   getRuntimeMode: (): RuntimeMode => runtimeMode,
 
+  getServerBaseUrl: (): string => readStoredServerBaseUrl(),
+
+  setServerBaseUrl: (url: string): string => {
+    const normalized = normalizeServerBaseUrl(url);
+    try {
+      if (typeof window !== 'undefined') {
+        if (normalized) {
+          window.localStorage.setItem(SERVER_URL_STORAGE_KEY, normalized);
+        } else {
+          window.localStorage.removeItem(SERVER_URL_STORAGE_KEY);
+        }
+        window.localStorage.removeItem(FORCE_STANDALONE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    runtimeMode = 'server';
+    return normalized;
+  },
+
+  enableStandaloneMode: (): void => {
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(FORCE_STANDALONE_KEY, 'true');
+      }
+    } catch {
+      // ignore storage errors
+    }
+    runtimeMode = 'standalone';
+  },
+
+  enableServerMode: (): void => {
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.removeItem(FORCE_STANDALONE_KEY);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    runtimeMode = 'server';
+  },
+
   getSharedFolderStatus: (): Promise<SharedFolderStatus> => offlineEngine.initSharedHandle(),
 
   connectSharedFolder: (): Promise<SharedFolderStatus> => offlineEngine.connectSharedFolder(),
@@ -104,7 +183,10 @@ export const api = {
     hasEnvAdminPasscode: boolean;
     totalUsers: number;
   }> => {
-    if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.protocol === 'file:' || readForceStandalone())
+    ) {
       runtimeMode = 'standalone';
       return offlineEngine.getAuthStatus();
     }
@@ -112,7 +194,7 @@ export const api = {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
     try {
-      const res = await fetch('/api/auth/status', {
+      const res = await fetch(resolveApiUrl('/api/auth/status'), {
         signal: controller.signal,
         cache: 'no-store',
         headers: { Accept: 'application/json' },
@@ -133,6 +215,11 @@ export const api = {
             totalUsers: data.totalUsers,
           };
         }
+      }
+      if (res.status === 404) {
+        throw new Error(
+          'เซิร์ฟเวอร์กลางตอบกลับไม่สมบูรณ์ (404) — URL นี้เปิดเฉพาะไฟล์หน้าเว็บ ยังไม่ได้รันเซิร์ฟเวอร์กลาง (Node.js /api)'
+        );
       }
       throw new Error(`เซิร์ฟเวอร์กลางตอบกลับไม่สมบูรณ์ (${res.status})`);
     } catch (err) {
