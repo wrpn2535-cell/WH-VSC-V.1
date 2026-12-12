@@ -84,6 +84,9 @@ export interface RequisitionRecord {
   forProductName: string;
   produceQty: string;
   chartOrderQty: string;
+  customTotalQty?: string;
+  customTotalUnit?: string;
+  customTotalSets?: string;
   productionRef: string;
   formVariant: FormVariant;
   items: RequisitionLineItem[];

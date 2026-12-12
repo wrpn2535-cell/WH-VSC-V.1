@@ -282,6 +282,18 @@
           "type": "string",
           "maxLength": 80
         },
+        "customTotalQty": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "customTotalUnit": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "customTotalSets": {
+          "type": "string",
+          "maxLength": 80
+        },
         "productionRef": {
           "type": "string",
           "maxLength": 240

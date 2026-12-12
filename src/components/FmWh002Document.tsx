@@ -69,7 +69,11 @@ export function FmWh002Document({ requisition }: FmWh002DocumentProps) {
 
   const items = requisition.items || [];
   const totalPages = Math.max(1, Math.ceil(items.length / rowsPerPage));
-  const summary = summarizeRequisitionQuantities(items, requisition.produceQty);
+  const summary = summarizeRequisitionQuantities(items, requisition.produceQty, {
+    customTotalQty: requisition.customTotalQty,
+    customTotalUnit: requisition.customTotalUnit,
+    customTotalSets: requisition.customTotalSets,
+  });
 
   const pages: (RequisitionLineItem | null)[][] = [];
   for (let p = 0; p < totalPages; p++) {

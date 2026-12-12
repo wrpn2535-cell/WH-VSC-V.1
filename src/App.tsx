@@ -169,6 +169,9 @@ export default function App() {
       forProductName: source.forProductName,
       produceQty: source.produceQty,
       chartOrderQty: source.chartOrderQty,
+      customTotalQty: source.customTotalQty || '',
+      customTotalUnit: source.customTotalUnit || '',
+      customTotalSets: source.customTotalSets || '',
       productionRef: source.productionRef,
       formVariant: source.formVariant,
       items: (source.items || []).map((it, idx) => ({

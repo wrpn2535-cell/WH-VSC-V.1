@@ -64,6 +64,9 @@ export function createEmptyRequisitionDraft(user: PublicUser): RequisitionRecord
     forProductName: '',
     produceQty: '',
     chartOrderQty: '',
+    customTotalQty: '',
+    customTotalUnit: '',
+    customTotalSets: '',
     productionRef: '',
     formVariant: 'short',
     items: [],
@@ -105,9 +108,15 @@ export function RequisitionBuilder({
     currentUser.role === 'warehouse' || currentUser.role === 'admin';
   const canFillQaFields = currentUser.role === 'qa' || currentUser.role === 'admin';
 
-  const quantitySummary = useMemo(
+  const autoQuantitySummary = useMemo(
     () => summarizeRequisitionQuantities(draftRecord.items, draftRecord.produceQty),
     [draftRecord.items, draftRecord.produceQty]
+  );
+
+  const hasCustomTotal = Boolean(
+    draftRecord.customTotalQty?.trim() ||
+      draftRecord.customTotalUnit?.trim() ||
+      draftRecord.customTotalSets?.trim()
   );
 
   const canApproveCurrent =
@@ -932,22 +941,66 @@ export function RequisitionBuilder({
                   <tfoot>
                     <tr className="bg-slate-50 border-t-2 border-slate-200 text-xs font-bold text-slate-900">
                       <td colSpan={3} className="py-2.5 px-3 text-right">
-                        รวมจำนวนเบิกทั้งหมด (จากจำนวนที่ผลิต)
+                        <div>รวมจำนวนเบิกทั้งหมด</div>
+                        <div className="text-[11px] font-normal text-slate-500">
+                          พิมพ์เพื่อปรับแก้เองได้ (เว้นว่าง = ดึงจากจำนวนที่ผลิต:{' '}
+                          {autoQuantitySummary.formattedTotal}
+                          {autoQuantitySummary.unitLabel ? ` ${autoQuantitySummary.unitLabel}` : ''}
+                          )
+                        </div>
                       </td>
-                      <td className="py-2.5 px-2.5 text-right font-mono-tabular text-sm text-slate-900">
-                        {quantitySummary.formattedTotal}
+                      <td className="py-2 px-1.5">
+                        <input
+                          type="text"
+                          value={draftRecord.customTotalQty ?? ''}
+                          onChange={(e) => updateField('customTotalQty', e.target.value)}
+                          placeholder={
+                            autoQuantitySummary.formattedTotal !== '-'
+                              ? autoQuantitySummary.formattedTotal
+                              : 'จำนวนรวม'
+                          }
+                          title="ระบุจำนวนรวมเองได้ (เว้นว่างเพื่อใช้ค่าอัตโนมัติ)"
+                          className="w-full px-2 py-1 text-xs font-bold text-right bg-white border border-slate-300 rounded font-mono-tabular placeholder:text-slate-600 focus:outline-none focus:border-slate-900"
+                        />
                       </td>
-                      <td className="py-2.5 px-2 text-center font-semibold text-slate-700">
-                        {quantitySummary.unitLabel || '-'}
+                      <td className="py-2 px-1.5">
+                        <input
+                          type="text"
+                          value={draftRecord.customTotalUnit ?? ''}
+                          onChange={(e) => updateField('customTotalUnit', e.target.value)}
+                          placeholder={autoQuantitySummary.unitLabel || 'หน่วย'}
+                          title="ระบุหน่วยของจำนวนรวมเองได้"
+                          className="w-full px-1.5 py-1 text-xs font-semibold text-center bg-white border border-slate-300 rounded placeholder:text-slate-600 focus:outline-none focus:border-slate-900"
+                        />
                       </td>
-                      <td className="py-2.5 px-2 text-center font-mono-tabular text-slate-700 whitespace-nowrap">
-                        {quantitySummary.formattedSets
-                          ? quantitySummary.formattedSets.includes('ชุด')
-                            ? quantitySummary.formattedSets
-                            : `${quantitySummary.formattedSets} ชุด`
-                          : '-'}
+                      <td className="py-2 px-1.5">
+                        <input
+                          type="text"
+                          value={draftRecord.customTotalSets ?? ''}
+                          onChange={(e) => updateField('customTotalSets', e.target.value)}
+                          placeholder={autoQuantitySummary.formattedSets || 'ชุด'}
+                          title="ระบุจำนวนชุดรวมเองได้"
+                          className="w-full px-1.5 py-1 text-xs font-semibold text-center bg-white border border-slate-300 rounded font-mono-tabular placeholder:text-slate-600 focus:outline-none focus:border-slate-900"
+                        />
                       </td>
-                      <td colSpan={4} className="py-2.5 px-2" />
+                      <td colSpan={4} className="py-2.5 px-2 text-left">
+                        {hasCustomTotal ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onChangeDraft({
+                                ...draftRecord,
+                                customTotalQty: '',
+                                customTotalUnit: '',
+                                customTotalSets: '',
+                              })
+                            }
+                            className="px-2 py-1 text-[11px] font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded cursor-pointer whitespace-nowrap"
+                          >
+                            รีเซ็ตค่าอัตโนมัติ
+                          </button>
+                        ) : null}
+                      </td>
                     </tr>
                   </tfoot>
                 ) : null}

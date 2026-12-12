@@ -966,6 +966,9 @@ function mapRequisitionDoc(id: string, data: Record<string, unknown>): Requisiti
     forProductName: sanitizeText(data.forProductName, 240),
     produceQty: sanitizeText(data.produceQty, 80),
     chartOrderQty: sanitizeText(data.chartOrderQty, 80),
+    customTotalQty: sanitizeText(data.customTotalQty, 80),
+    customTotalUnit: sanitizeText(data.customTotalUnit, 40),
+    customTotalSets: sanitizeText(data.customTotalSets, 80),
     productionRef: sanitizeText(data.productionRef, 240),
     formVariant: VALID_VARIANTS.includes(data.formVariant as FormVariant)
       ? (data.formVariant as FormVariant)
@@ -1216,6 +1219,9 @@ export async function createFirebaseRequisition(
     forProductName: sanitizeText(payload.forProductName, 240),
     produceQty: sanitizeText(String(payload.produceQty ?? ''), 80),
     chartOrderQty: sanitizeText(String(payload.chartOrderQty ?? ''), 80),
+    customTotalQty: sanitizeText(String(payload.customTotalQty ?? ''), 80),
+    customTotalUnit: sanitizeText(String(payload.customTotalUnit ?? ''), 40),
+    customTotalSets: sanitizeText(String(payload.customTotalSets ?? ''), 80),
     productionRef: sanitizeText(payload.productionRef, 240),
     formVariant,
     items,
@@ -1383,6 +1389,18 @@ export async function updateFirebaseRequisition(
           payload.chartOrderQty !== undefined
             ? sanitizeText(String(payload.chartOrderQty), 80)
             : current.chartOrderQty,
+        customTotalQty:
+          payload.customTotalQty !== undefined
+            ? sanitizeText(String(payload.customTotalQty), 80)
+            : current.customTotalQty || '',
+        customTotalUnit:
+          payload.customTotalUnit !== undefined
+            ? sanitizeText(String(payload.customTotalUnit), 40)
+            : current.customTotalUnit || '',
+        customTotalSets:
+          payload.customTotalSets !== undefined
+            ? sanitizeText(String(payload.customTotalSets), 80)
+            : current.customTotalSets || '',
         productionRef:
           payload.productionRef !== undefined
             ? sanitizeText(payload.productionRef, 240)
@@ -1450,6 +1468,24 @@ export async function updateFirebaseRequisition(
           ? sanitizeText(String(payload.chartOrderQty), 80)
           : current.chartOrderQty
         : current.chartOrderQty,
+    customTotalQty:
+      isAdmin || isOwner
+        ? payload.customTotalQty !== undefined
+          ? sanitizeText(String(payload.customTotalQty), 80)
+          : current.customTotalQty || ''
+        : current.customTotalQty || '',
+    customTotalUnit:
+      isAdmin || isOwner
+        ? payload.customTotalUnit !== undefined
+          ? sanitizeText(String(payload.customTotalUnit), 40)
+          : current.customTotalUnit || ''
+        : current.customTotalUnit || '',
+    customTotalSets:
+      isAdmin || isOwner
+        ? payload.customTotalSets !== undefined
+          ? sanitizeText(String(payload.customTotalSets), 80)
+          : current.customTotalSets || ''
+        : current.customTotalSets || '',
     productionRef:
       isAdmin || isOwner
         ? payload.productionRef !== undefined
@@ -1640,6 +1676,9 @@ export async function importArchiveIntoFirebase(
         forProductName: sanitizeText(r.forProductName, 240),
         produceQty: sanitizeText(String(r.produceQty ?? ''), 80),
         chartOrderQty: sanitizeText(String(r.chartOrderQty ?? ''), 80),
+        customTotalQty: sanitizeText(String(r.customTotalQty ?? ''), 80),
+        customTotalUnit: sanitizeText(String(r.customTotalUnit ?? ''), 40),
+        customTotalSets: sanitizeText(String(r.customTotalSets ?? ''), 80),
         productionRef: sanitizeText(r.productionRef, 240),
         formVariant: VALID_VARIANTS.includes(r.formVariant) ? r.formVariant : 'short',
         items,

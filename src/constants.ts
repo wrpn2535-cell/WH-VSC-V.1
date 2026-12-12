@@ -49,9 +49,16 @@ function formatNumberTh(n: number): string {
   });
 }
 
+export interface RequisitionTotalOverrides {
+  customTotalQty?: string;
+  customTotalUnit?: string;
+  customTotalSets?: string;
+}
+
 export function summarizeRequisitionQuantities(
   items: RequisitionLineItem[],
-  produceQty?: string
+  produceQty?: string,
+  overrides?: RequisitionTotalOverrides
 ): RequisitionTotalSummary {
   const distinctSets: string[] = [];
   const seenSets = new Set<string>();
@@ -98,12 +105,32 @@ export function summarizeRequisitionQuantities(
     }
   }
 
+  const customQty = (overrides?.customTotalQty ?? '').trim();
+  const customUnit = (overrides?.customTotalUnit ?? '').trim();
+  const customSets = (overrides?.customTotalSets ?? '').trim();
+
+  if (customQty) {
+    formattedTotal = customQty;
+    const parsedCustom = parseNumericQuantity(customQty);
+    if (parsedCustom !== null) {
+      hasNumericQty = true;
+      totalValue = Math.round(parsedCustom * 10000) / 10000;
+    } else {
+      hasNumericQty = false;
+      totalValue = null;
+    }
+  }
+
+  if (customUnit) {
+    unitLabel = customUnit;
+  }
+
   return {
     hasNumericQty,
     totalValue,
     formattedTotal,
     unitLabel,
-    formattedSets: distinctSets.join(', '),
+    formattedSets: customSets || distinctSets.join(', '),
   };
 }
 

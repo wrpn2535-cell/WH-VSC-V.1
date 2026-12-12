@@ -365,7 +365,11 @@ export async function buildSingleRequisitionBlob(rec: RequisitionRecord): Promis
     });
   }
 
-  const summary = summarizeRequisitionQuantities(rec.items || [], rec.produceQty);
+  const summary = summarizeRequisitionQuantities(rec.items || [], rec.produceQty, {
+    customTotalQty: rec.customTotalQty,
+    customTotalUnit: rec.customTotalUnit,
+    customTotalSets: rec.customTotalSets,
+  });
   const totalRowIdx = 12 + targetRows;
   const totalRow = sheet.getRow(totalRowIdx);
   totalRow.height = 22;

@@ -298,6 +298,9 @@ service cloud.firestore {
           'forProductName',
           'produceQty',
           'chartOrderQty',
+          'customTotalQty',
+          'customTotalUnit',
+          'customTotalSets',
           'productionRef',
           'formVariant',
           'items',
@@ -339,6 +342,9 @@ service cloud.firestore {
         && data.produceQty.size() <= 80
         && data.chartOrderQty is string
         && data.chartOrderQty.size() <= 80
+        && (!('customTotalQty' in data) || (data.customTotalQty is string && data.customTotalQty.size() <= 80))
+        && (!('customTotalUnit' in data) || (data.customTotalUnit is string && data.customTotalUnit.size() <= 40))
+        && (!('customTotalSets' in data) || (data.customTotalSets is string && data.customTotalSets.size() <= 80))
         && data.productionRef is string
         && data.productionRef.size() <= 240
         && data.formVariant is string
