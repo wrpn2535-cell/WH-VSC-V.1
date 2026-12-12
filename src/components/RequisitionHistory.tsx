@@ -72,6 +72,7 @@ export function RequisitionHistory({
     const q = searchQuery.trim().toLowerCase();
     return requisitions.filter((rec) => {
       if (
+        currentUser.role !== 'admin' &&
         rec.createdBy !== currentUser.id &&
         !(
           currentUser.role === 'warehouse' &&
@@ -199,7 +200,9 @@ export function RequisitionHistory({
               ประวัติการเบิกวัตถุดิบและส่งออกรายงาน Excel
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              {currentUser.role === 'warehouse'
+              {currentUser.role === 'admin'
+                ? 'แสดงใบเบิกทั้งหมดในระบบ Firebase (สิทธิ์ผู้ดูแลระบบ)'
+                : currentUser.role === 'warehouse'
                 ? 'แสดงใบเบิกที่ระบุเลขที่ใบสำคัญ MAC 5 แล้ว (สิทธิ์ฝ่ายคลังวัตถุดิบเพื่อเตรียมจัดวัตถุดิบและปริ้นสติ๊กเกอร์)'
                 : `แสดงเฉพาะประวัติใบเบิกที่คุณเป็นผู้บันทึก (${currentUser.displayName}) · ระบุเลขที่ใบสำคัญ MAC 5 เพื่อส่งให้คลังเห็น`}{' '}
               · ค้นหาตามเลขที่ใบเบิก, MAC 5, JOB, รหัสสินค้า, วัตถุดิบ หรือ LOT · พบ{' '}

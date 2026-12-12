@@ -246,7 +246,7 @@ export function RequisitionBuilder({
       await onSaved(res.requisition);
 
       const hasMac5 = res.requisition.mac5DocNo.trim().length > 0;
-      let statusHint = `บันทึกใบเบิกเลขที่ ${res.requisition.docNumber} ลงในเซิร์ฟเวอร์กลางเรียบร้อยแล้ว`;
+      let statusHint = `บันทึกใบเบิกเลขที่ ${res.requisition.docNumber} ลงในฐานข้อมูล Firebase เรียบร้อยแล้ว`;
       if (targetStatus === 'approved') {
         statusHint = hasMac5
           ? `อนุมัติใบเบิก ${res.requisition.docNumber} แล้ว และส่งรายการให้ฝ่ายคลังวัตถุดิบเห็นแล้ว (MAC 5: ${res.requisition.mac5DocNo})`

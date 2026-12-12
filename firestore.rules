@@ -24,6 +24,24 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function hasEmailClaim() {
+      return isVerifiedUser()
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string;
+    }
+
+    function normalizedEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function emailKeyFromAuth() {
+      return normalizedEmail().replace('[^a-z0-9_\\-]', '_');
+    }
+
+    function isPrimaryAdminEmail() {
+      return hasEmailClaim() && normalizedEmail() == 'wrpn2535@gmail.com';
+    }
+
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
@@ -34,15 +52,49 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerifiedUser() && (
-        request.auth.token.email == 'wrpn2535@gmail.com' ||
+        isPrimaryAdminEmail() ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
 
-    // ---------- Entity Validation Blueprints ----------
+    function userProfileExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userProfileData() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveUser() {
+      return isVerifiedUser() && (
+        isAdmin() ||
+        (userProfileExists() && userProfileData().active == true)
+      );
+    }
+
+    function isWarehouse() {
+      return isActiveUser() && userProfileExists() && userProfileData().role == 'warehouse';
+    }
+
+    function isQa() {
+      return isActiveUser() && userProfileExists() && userProfileData().role == 'qa';
+    }
+
+    function hasValidEmailWhitelist() {
+      return hasEmailClaim()
+        && exists(/databases/$(database)/documents/allowedEmails/$(emailKeyFromAuth()))
+        && get(/databases/$(database)/documents/allowedEmails/$(emailKeyFromAuth())).data.email == normalizedEmail()
+        && get(/databases/$(database)/documents/allowedEmails/$(emailKeyFromAuth())).data.active == true;
+    }
+
+    function whitelistedRole() {
+      return get(/databases/$(database)/documents/allowedEmails/$(emailKeyFromAuth())).data.role;
+    }
+
+    // ---------- Validation Blueprints ----------
     function isValidUserProfile(data, userId) {
-      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'department', 'role', 'active', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'department', 'role', 'active', 'createdAt', 'updatedAt'])
         && data.uid is string
         && data.uid.size() >= 1
         && data.uid.size() <= 128
@@ -52,9 +104,12 @@ service cloud.firestore {
         && data.displayName is string
         && data.displayName.size() >= 1
         && data.displayName.size() <= 120
+        && data.department is string
+        && data.department.size() <= 120
         && data.role is string
-        && data.role in ['member', 'admin']
+        && data.role in ['admin', 'warehouse', 'production', 'qa']
         && data.role.size() <= 20
+        && data.active is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -72,6 +127,266 @@ service cloud.firestore {
         && data.grantedBy.size() >= 1
         && data.grantedBy.size() <= 128
         && data.createdAt is timestamp;
+    }
+
+    function isValidAllowedEmail(data, emailKey) {
+      return data.keys().hasAll(['emailKey', 'email', 'role', 'department', 'active', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['emailKey', 'email', 'role', 'department', 'active', 'addedBy', 'createdAt', 'updatedAt'])
+        && data.emailKey is string
+        && data.emailKey.size() >= 1
+        && data.emailKey.size() <= 128
+        && data.emailKey == emailKey
+        && data.emailKey.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && data.role is string
+        && data.role in ['admin', 'warehouse', 'production', 'qa']
+        && data.role.size() <= 20
+        && data.department is string
+        && data.department.size() <= 120
+        && data.active is bool
+        && data.addedBy is string
+        && data.addedBy.size() >= 1
+        && data.addedBy.size() <= 128
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMaterial(data, materialId) {
+      return data.keys().hasAll([
+          'id',
+          'code',
+          'name',
+          'unit',
+          'category',
+          'stockQty',
+          'minStock',
+          'location',
+          'notes',
+          'active',
+          'updatedByUid',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'code',
+          'name',
+          'unit',
+          'category',
+          'stockQty',
+          'minStock',
+          'location',
+          'notes',
+          'active',
+          'updatedByUid',
+          'updatedBy',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 128
+        && data.id == materialId
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.code is string
+        && data.code.size() >= 1
+        && data.code.size() <= 80
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 300
+        && data.unit is string
+        && data.unit.size() >= 1
+        && data.unit.size() <= 40
+        && data.category is string
+        && data.category.size() <= 120
+        && (data.stockQty is int || data.stockQty is float)
+        && data.stockQty >= 0
+        && data.stockQty <= 100000000
+        && (data.minStock is int || data.minStock is float)
+        && data.minStock >= 0
+        && data.minStock <= 100000000
+        && data.location is string
+        && data.location.size() <= 120
+        && data.notes is string
+        && data.notes.size() <= 400
+        && data.active is bool
+        && data.updatedByUid is string
+        && data.updatedByUid.size() >= 1
+        && data.updatedByUid.size() <= 128
+        && data.updatedBy is string
+        && data.updatedBy.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCounter(data, counterId) {
+      return data.keys().hasAll(['counterId', 'nextSeq', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['counterId', 'nextSeq', 'updatedBy', 'updatedAt'])
+        && data.counterId is string
+        && data.counterId.size() >= 1
+        && data.counterId.size() <= 64
+        && data.counterId == counterId
+        && data.counterId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.nextSeq is int
+        && data.nextSeq >= 1
+        && data.nextSeq <= 100000000
+        && data.updatedBy is string
+        && data.updatedBy.size() >= 1
+        && data.updatedBy.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSigBlock(block) {
+      return block is map
+        && block.keys().hasAll(['name', 'date'])
+        && block.keys().hasOnly(['name', 'date'])
+        && block.name is string
+        && block.name.size() <= 120
+        && block.date is string
+        && block.date.size() <= 40;
+    }
+
+    function isValidSignatures(sigs) {
+      return sigs is map
+        && sigs.keys().hasAll(['requester', 'approver', 'issuer', 'inspector'])
+        && sigs.keys().hasOnly(['requester', 'approver', 'issuer', 'inspector'])
+        && isValidSigBlock(sigs.requester)
+        && isValidSigBlock(sigs.approver)
+        && sigs.approver.name == ''
+        && isValidSigBlock(sigs.issuer)
+        && isValidSigBlock(sigs.inspector);
+    }
+
+    function isValidRequisition(data, reqId) {
+      return data.keys().hasAll([
+          'id',
+          'docNumber',
+          'issueDate',
+          'departmentType',
+          'departmentOther',
+          'mac5DocNo',
+          'hasMac5',
+          'mac5Job',
+          'productCode',
+          'forProductName',
+          'produceQty',
+          'chartOrderQty',
+          'productionRef',
+          'formVariant',
+          'items',
+          'remark',
+          'status',
+          'signatures',
+          'createdBy',
+          'createdByName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'docNumber',
+          'issueDate',
+          'departmentType',
+          'departmentOther',
+          'mac5DocNo',
+          'hasMac5',
+          'mac5Job',
+          'productCode',
+          'forProductName',
+          'produceQty',
+          'chartOrderQty',
+          'productionRef',
+          'formVariant',
+          'items',
+          'remark',
+          'status',
+          'signatures',
+          'createdBy',
+          'createdByName',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 128
+        && data.id == reqId
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.docNumber is string
+        && data.docNumber.size() >= 1
+        && data.docNumber.size() <= 80
+        && data.issueDate is string
+        && data.issueDate.size() >= 1
+        && data.issueDate.size() <= 40
+        && data.departmentType is string
+        && data.departmentType in ['production', 'rd', 'other']
+        && data.departmentType.size() <= 20
+        && data.departmentOther is string
+        && data.departmentOther.size() <= 120
+        && data.mac5DocNo is string
+        && data.mac5DocNo.size() <= 80
+        && data.hasMac5 is bool
+        && data.hasMac5 == (data.mac5DocNo.size() > 0)
+        && data.mac5Job is string
+        && data.mac5Job.size() <= 80
+        && data.productCode is string
+        && data.productCode.size() <= 80
+        && data.forProductName is string
+        && data.forProductName.size() <= 240
+        && data.produceQty is string
+        && data.produceQty.size() <= 80
+        && data.chartOrderQty is string
+        && data.chartOrderQty.size() <= 80
+        && data.productionRef is string
+        && data.productionRef.size() <= 240
+        && data.formVariant is string
+        && data.formVariant in ['long', 'short']
+        && data.formVariant.size() <= 20
+        && data.items is list
+        && data.items.size() >= 1
+        && data.items.size() <= 100
+        && data.items[0] is map
+        && data.remark is string
+        && data.remark.size() <= 600
+        && data.status is string
+        && data.status in ['draft', 'pending_approval', 'approved', 'issued', 'qa_verified', 'cancelled']
+        && data.status.size() <= 30
+        && isValidSignatures(data.signatures)
+        && data.createdBy is string
+        && data.createdBy.size() >= 1
+        && data.createdBy.size() <= 128
+        && data.createdByName is string
+        && data.createdByName.size() >= 1
+        && data.createdByName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, logId) {
+      return data.keys().hasAll(['id', 'timestamp', 'userId', 'username', 'role', 'action', 'target', 'detail'])
+        && data.keys().hasOnly(['id', 'timestamp', 'userId', 'username', 'role', 'action', 'target', 'detail'])
+        && data.id is string
+        && data.id.size() >= 1
+        && data.id.size() <= 128
+        && data.id == logId
+        && data.id.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.timestamp is timestamp
+        && data.userId is string
+        && data.userId.size() >= 1
+        && data.userId.size() <= 128
+        && data.username is string
+        && data.username.size() <= 200
+        && data.role is string
+        && data.role.size() <= 30
+        && data.action is string
+        && data.action.size() >= 1
+        && data.action.size() <= 80
+        && data.target is string
+        && data.target.size() <= 200
+        && data.detail is string
+        && data.detail.size() <= 500;
     }
 
     function isValidBackupSnapshot(data, backupId) {
@@ -171,14 +486,22 @@ service cloud.firestore {
     // ---------- Collections ----------
     match /users/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isSignedIn() && (isAdmin() || resource.data.uid == request.auth.uid);
+      allow list: if isAdmin();
       allow create: if isVerifiedUser()
         && isValidId(userId)
-        && isOwner(userId)
         && isValidUserProfile(incoming(), userId)
-        && incoming().role == 'member'
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId) && (
+              (isPrimaryAdminEmail() && incoming().role == 'admin' && incoming().active == true) ||
+              (hasValidEmailWhitelist() && incoming().active == true && incoming().role == whitelistedRole()) ||
+              (incoming().active == false && incoming().role == 'production')
+            )
+          )
+        );
       allow update: if isVerifiedUser()
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
@@ -189,8 +512,16 @@ service cloud.firestore {
           isAdmin() ||
           (
             isOwner(userId)
+            && existing().active == false
+            && hasValidEmailWhitelist()
+            && incoming().active == true
+            && incoming().role == whitelistedRole()
+          ) ||
+          (
+            isOwner(userId)
             && incoming().role == existing().role
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+            && incoming().active == existing().active
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'department', 'email', 'updatedAt'])
           )
         );
       allow delete: if isValidId(userId) && isAdmin();
@@ -198,8 +529,11 @@ service cloud.firestore {
 
     match /admins/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
-      allow list: if isAdmin() && resource.data.uid is string;
-      allow create: if isAdmin()
+      allow list: if isAdmin();
+      allow create: if (
+          isAdmin() ||
+          (isVerifiedUser() && isOwner(userId) && hasValidEmailWhitelist() && whitelistedRole() == 'admin')
+        )
         && isValidId(userId)
         && isValidAdminGrant(incoming(), userId)
         && incoming().createdAt == request.time;
@@ -207,51 +541,173 @@ service cloud.firestore {
       allow delete: if isValidId(userId) && isAdmin();
     }
 
-    match /backups/{backupId} {
-      allow get: if isValidId(backupId)
+    match /allowedEmails/{emailKey} {
+      allow get: if isValidId(emailKey)
         && isVerifiedUser()
-        && (isAdmin() || resource.data.ownerId == request.auth.uid);
-      allow list: if isVerifiedUser()
-        && (isAdmin() || resource.data.ownerId == request.auth.uid);
-      allow create: if isVerifiedUser()
-        && isValidId(backupId)
-        && isValidBackupSnapshot(incoming(), backupId)
-        && incoming().ownerId == request.auth.uid
+        && (isAdmin() || (hasEmailClaim() && emailKey == emailKeyFromAuth()));
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(emailKey)
+        && isValidAllowedEmail(incoming(), emailKey)
+        && incoming().addedBy == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isVerifiedUser()
-        && isValidId(backupId)
-        && isValidBackupSnapshot(incoming(), backupId)
-        && incoming().backupId == existing().backupId
-        && incoming().ownerId == existing().ownerId
+      allow update: if isAdmin()
+        && isValidId(emailKey)
+        && isValidAllowedEmail(incoming(), emailKey)
+        && incoming().emailKey == existing().emailKey
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().addedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(emailKey) && isAdmin();
+    }
+
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId) && isActiveUser();
+      allow list: if isActiveUser();
+      allow create: if isValidId(materialId)
+        && isValidMaterial(incoming(), materialId)
+        && (isAdmin() || isWarehouse())
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(materialId)
+        && isValidMaterial(incoming(), materialId)
+        && (isAdmin() || isWarehouse())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedByUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(materialId) && isAdmin();
+    }
+
+    match /counters/{counterId} {
+      allow get: if isValidId(counterId) && isActiveUser();
+      allow list: if false;
+      allow create: if isValidId(counterId)
+        && isActiveUser()
+        && isValidCounter(incoming(), counterId)
+        && incoming().nextSeq == 1
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(counterId)
+        && isActiveUser()
+        && isValidCounter(incoming(), counterId)
+        && incoming().counterId == existing().counterId
+        && incoming().nextSeq == existing().nextSeq + 1
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /requisitions/{requisitionId} {
+      allow get: if isValidId(requisitionId)
+        && isActiveUser()
+        && (
+          isAdmin() ||
+          resource.data.createdBy == request.auth.uid ||
+          (
+            isWarehouse() &&
+            resource.data.hasMac5 == true &&
+            resource.data.status in ['pending_approval', 'approved', 'issued', 'qa_verified']
+          )
+        );
+      allow list: if isActiveUser()
+        && (
+          isAdmin() ||
+          resource.data.createdBy == request.auth.uid ||
+          (
+            isWarehouse() &&
+            resource.data.hasMac5 == true &&
+            resource.data.status in ['pending_approval', 'approved', 'issued', 'qa_verified']
+          )
+        );
+      allow create: if isValidId(requisitionId)
+        && isActiveUser()
+        && isValidRequisition(incoming(), requisitionId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            incoming().createdBy == request.auth.uid
+            && incoming().status in ['draft', 'pending_approval', 'approved']
+          )
+        );
+      allow update: if isValidId(requisitionId)
+        && isActiveUser()
+        && isValidRequisition(incoming(), requisitionId)
+        && incoming().id == existing().id
+        && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
           isAdmin() ||
           (
-            existing().ownerId == request.auth.uid
-            && incoming().diff(existing()).affectedKeys().hasOnly(['fileName', 'chunkCount', 'sizeBytes', 'updatedAt'])
+            existing().status != 'cancelled' && (
+              (
+                existing().createdBy == request.auth.uid
+                && incoming().status in ['draft', 'pending_approval', 'approved', 'cancelled']
+                && (incoming().status != 'cancelled' || existing().status in ['draft', 'pending_approval'])
+              ) ||
+              (
+                isWarehouse()
+                && existing().hasMac5 == true
+                && existing().status in ['pending_approval', 'approved', 'issued']
+                && incoming().status in ['pending_approval', 'approved', 'issued']
+                && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'status', 'signatures', 'remark', 'updatedAt'])
+              ) ||
+              (
+                isQa()
+                && existing().status in ['pending_approval', 'approved', 'issued', 'qa_verified']
+                && incoming().status in ['approved', 'qa_verified']
+                && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'status', 'signatures', 'updatedAt'])
+              )
+            )
           )
         );
-      allow delete: if isValidId(backupId)
-        && isVerifiedUser()
-        && (isAdmin() || existing().ownerId == request.auth.uid);
+      allow delete: if isValidId(requisitionId)
+        && isActiveUser()
+        && (
+          isAdmin() ||
+          (existing().createdBy == request.auth.uid && existing().status == 'draft')
+        );
+    }
+
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isActiveUser()
+        && isValidAuditLog(incoming(), logId)
+        && incoming().userId == request.auth.uid
+        && incoming().timestamp == request.time;
+      allow update, delete: if false;
+    }
+
+    match /backups/{backupId} {
+      allow get: if isValidId(backupId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(backupId)
+        && isValidBackupSnapshot(incoming(), backupId)
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(backupId)
+        && isValidBackupSnapshot(incoming(), backupId)
+        && incoming().backupId == existing().backupId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(backupId) && isAdmin();
 
       match /chunks/{chunkId} {
-        allow get: if isValidId(backupId)
-          && isValidId(chunkId)
-          && isVerifiedUser()
-          && (
-            isAdmin() ||
-            get(/databases/$(database)/documents/backups/$(backupId)).data.ownerId == request.auth.uid
-          );
-        allow list: if isValidId(backupId)
-          && isVerifiedUser()
-          && (
-            isAdmin() ||
-            get(/databases/$(database)/documents/backups/$(backupId)).data.ownerId == request.auth.uid
-          );
-        allow create: if isVerifiedUser()
+        allow get: if isValidId(backupId) && isValidId(chunkId) && isAdmin();
+        allow list: if isValidId(backupId) && isAdmin();
+        allow create: if isAdmin()
           && isValidId(backupId)
           && isValidId(chunkId)
           && isValidBackupChunk(incoming(), backupId)
@@ -260,13 +716,7 @@ service cloud.firestore {
           && existsAfter(/databases/$(database)/documents/backups/$(backupId))
           && getAfter(/databases/$(database)/documents/backups/$(backupId)).data.ownerId == request.auth.uid;
         allow update: if false;
-        allow delete: if isValidId(backupId)
-          && isValidId(chunkId)
-          && isVerifiedUser()
-          && (
-            isAdmin() ||
-            get(/databases/$(database)/documents/backups/$(backupId)).data.ownerId == request.auth.uid
-          );
+        allow delete: if isValidId(backupId) && isValidId(chunkId) && isAdmin();
       }
     }
   }

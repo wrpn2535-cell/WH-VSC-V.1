@@ -1,10 +1,4 @@
 import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  type User,
-} from 'firebase/auth';
-import {
   collection,
   doc,
   getDoc,
@@ -13,12 +7,11 @@ import {
   orderBy,
   query,
   serverTimestamp,
-  setDoc,
   where,
   writeBatch,
   type Timestamp,
 } from 'firebase/firestore';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase.ts';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase.ts';
 import type { BackupArchiveData } from '../types.ts';
 
 export interface FirebaseBackupRecord {
@@ -39,7 +32,7 @@ export interface FirebaseBackupRecord {
 
 const MAX_CHUNK_CHARS = 400000;
 const MAX_CHUNKS = 50;
-const RM_STORAGE_LABEL = '7. DATA raw material\\RM';
+const STORAGE_LABEL = 'Firebase Cloud Firestore';
 const ADMIN_EMAIL = 'wrpn2535@gmail.com';
 
 function sanitizeId(raw: string): string {
@@ -60,71 +53,12 @@ function toIsoFromField(val: unknown): string {
   return new Date().toISOString();
 }
 
-export function subscribeFirebaseUser(callback: (user: User | null) => void): () => void {
-  return onAuthStateChanged(auth, (user) => {
-    callback(user);
-  });
-}
-
-async function ensureFirebaseUserProfile(user: User): Promise<void> {
-  if (!user.emailVerified) return;
-  const userPath = `users/${user.uid}`;
-  const ref = doc(db, 'users', user.uid);
-  try {
-    const snap = await getDoc(ref);
-    const displayName = (user.displayName || user.email || 'Operator').slice(0, 120);
-    const email = (user.email || '').slice(0, 200);
-    if (!snap.exists()) {
-      await setDoc(ref, {
-        uid: user.uid,
-        email,
-        displayName,
-        role: 'member',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    } else {
-      const existing = snap.data();
-      if (existing.displayName !== displayName || existing.email !== email) {
-        await setDoc(
-          ref,
-          {
-            uid: user.uid,
-            email,
-            displayName,
-            role: existing.role === 'admin' ? 'admin' : 'member',
-            createdAt: existing.createdAt ?? serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          },
-          { merge: false }
-        );
-      }
-    }
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, userPath);
-  }
-}
-
-export async function signInFirebaseGoogle(): Promise<User> {
-  const result = await signInWithPopup(auth, googleProvider);
-  if (!result.user.emailVerified) {
-    throw new Error('บัญชี Google นี้ยังไม่ได้ยืนยันอีเมล จึงไม่สามารถเขียนข้อมูลลง Firebase ได้');
-  }
-  await ensureFirebaseUserProfile(result.user);
-  return result.user;
-}
-
-export async function signOutFirebaseGoogle(): Promise<void> {
-  await signOut(auth);
-}
-
-async function checkIsFirebaseAdmin(user: User): Promise<boolean> {
-  if (user.email === ADMIN_EMAIL && user.emailVerified) {
+async function checkIsFirebaseAdmin(uid: string, email: string | null): Promise<boolean> {
+  if (email?.toLowerCase() === ADMIN_EMAIL) {
     return true;
   }
-  const adminPath = `admins/${user.uid}`;
   try {
-    const snap = await getDoc(doc(db, 'admins', user.uid));
+    const snap = await getDoc(doc(db, 'admins', sanitizeId(uid)));
     return snap.exists();
   } catch {
     return false;
@@ -137,13 +71,11 @@ export async function uploadArchiveToFirebase(
 ): Promise<FirebaseBackupRecord> {
   const user = auth.currentUser;
   if (!user) {
-    throw new Error('กรุณาเชื่อมต่อบัญชี Google Firebase ก่อนสำรองข้อมูลขึ้นคลาวด์');
+    throw new Error('กรุณาเข้าสู่ระบบด้วย Google ก่อนสำรองข้อมูลขึ้น Firebase');
   }
   if (!user.emailVerified) {
     throw new Error('บัญชี Google ของคุณยังไม่ได้ยืนยันอีเมล');
   }
-
-  await ensureFirebaseUserProfile(user);
 
   const now = new Date();
   const yyyy = now.getFullYear();
@@ -156,9 +88,11 @@ export async function uploadArchiveToFirebase(
   const folderName = (metaHint?.folderName || `${yyyy}-${mm}-${dd}`).slice(0, 40);
   const trigger: 'auto' | 'manual' = metaHint?.trigger === 'auto' ? 'auto' : 'manual';
   const fileName = (
-    metaHint?.fileName || `backup_${folderName}_${hh}${mi}${ss}_${trigger}.json`
+    metaHint?.fileName || `FM-WH-002_backup_${folderName}_${hh}${mi}${ss}.json`
   ).slice(0, 160);
-  const backupId = sanitizeId(`bkp_${folderName}_${hh}${mi}${ss}_${Math.random().toString(36).slice(2, 8)}`);
+  const backupId = sanitizeId(
+    `bkp_${folderName}_${hh}${mi}${ss}_${Math.random().toString(36).slice(2, 8)}`
+  );
 
   const serialized = JSON.stringify(archive);
   const sizeBytes = new Blob([serialized]).size;
@@ -176,15 +110,16 @@ export async function uploadArchiveToFirebase(
     );
   }
 
+  const uid = sanitizeId(user.uid);
   const backupPath = `backups/${backupId}`;
   const docPayload = {
     backupId,
-    ownerId: user.uid,
+    ownerId: uid,
     ownerEmail: (user.email || '').slice(0, 200),
     fileName,
     folderName,
     trigger,
-    storageTarget: RM_STORAGE_LABEL.slice(0, 200),
+    storageTarget: STORAGE_LABEL,
     chunkCount: chunks.length,
     totalMaterials: Math.min(500000, Math.max(0, archive.materials?.length || 0)),
     totalRequisitions: Math.min(500000, Math.max(0, archive.requisitions?.length || 0)),
@@ -204,7 +139,7 @@ export async function uploadArchiveToFirebase(
       const chunkRef = doc(db, 'backups', backupId, 'chunks', chunkId);
       batch.set(chunkRef, {
         backupId,
-        ownerId: user.uid,
+        ownerId: uid,
         chunkIndex: idx,
         payloadPart: part,
         createdAt: serverTimestamp(),
@@ -215,7 +150,7 @@ export async function uploadArchiveToFirebase(
 
     return {
       backupId,
-      ownerId: user.uid,
+      ownerId: uid,
       ownerEmail: docPayload.ownerEmail,
       fileName,
       folderName,
@@ -239,13 +174,14 @@ export async function listFirebaseBackups(): Promise<FirebaseBackupRecord[]> {
     return [];
   }
 
+  const uid = sanitizeId(user.uid);
   const listPath = 'backups';
   try {
-    const isAdmin = await checkIsFirebaseAdmin(user);
+    const isAdmin = await checkIsFirebaseAdmin(uid, user.email);
     const colRef = collection(db, 'backups');
     const q = isAdmin
       ? query(colRef, orderBy('createdAt', 'desc'), limit(50))
-      : query(colRef, where('ownerId', '==', user.uid), orderBy('createdAt', 'desc'), limit(50));
+      : query(colRef, where('ownerId', '==', uid), orderBy('createdAt', 'desc'), limit(50));
 
     const snap = await getDocs(q);
     return snap.docs.map((d) => {
@@ -257,7 +193,7 @@ export async function listFirebaseBackups(): Promise<FirebaseBackupRecord[]> {
         fileName: String(data.fileName || ''),
         folderName: String(data.folderName || ''),
         trigger: data.trigger === 'auto' ? 'auto' : 'manual',
-        storageTarget: String(data.storageTarget || RM_STORAGE_LABEL),
+        storageTarget: String(data.storageTarget || STORAGE_LABEL),
         chunkCount: Number(data.chunkCount || 1),
         totalMaterials: Number(data.totalMaterials || 0),
         totalRequisitions: Number(data.totalRequisitions || 0),
@@ -277,7 +213,7 @@ export async function downloadArchiveFromFirebase(backupId: string): Promise<{
 }> {
   const user = auth.currentUser;
   if (!user) {
-    throw new Error('กรุณาเชื่อมต่อบัญชี Google Firebase ก่อนโหลดข้อมูลสำรอง');
+    throw new Error('กรุณาเข้าสู่ระบบด้วย Google ก่อนโหลดข้อมูลสำรอง');
   }
 
   const safeId = sanitizeId(backupId);
@@ -297,7 +233,7 @@ export async function downloadArchiveFromFirebase(backupId: string): Promise<{
       fileName: String(data.fileName || `${safeId}.json`),
       folderName: String(data.folderName || ''),
       trigger: data.trigger === 'auto' ? 'auto' : 'manual',
-      storageTarget: String(data.storageTarget || RM_STORAGE_LABEL),
+      storageTarget: String(data.storageTarget || STORAGE_LABEL),
       chunkCount: Number(data.chunkCount || 1),
       totalMaterials: Number(data.totalMaterials || 0),
       totalRequisitions: Number(data.totalRequisitions || 0),
@@ -331,12 +267,14 @@ export async function downloadArchiveFromFirebase(backupId: string): Promise<{
 export async function deleteBackupFromFirebase(backupId: string): Promise<void> {
   const user = auth.currentUser;
   if (!user) {
-    throw new Error('กรุณาเชื่อมต่อบัญชี Google Firebase ก่อนลบข้อมูล');
+    throw new Error('กรุณาเข้าสู่ระบบด้วย Google ก่อนลบข้อมูล');
   }
   const safeId = sanitizeId(backupId);
   const chunksPath = `backups/${safeId}/chunks`;
   try {
-    const chunkSnap = await getDocs(query(collection(db, 'backups', safeId, 'chunks'), limit(MAX_CHUNKS)));
+    const chunkSnap = await getDocs(
+      query(collection(db, 'backups', safeId, 'chunks'), limit(MAX_CHUNKS))
+    );
     const batch = writeBatch(db);
     chunkSnap.docs.forEach((d) => batch.delete(d.ref));
     batch.delete(doc(db, 'backups', safeId));

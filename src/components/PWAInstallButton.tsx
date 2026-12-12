@@ -77,7 +77,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
             ) : (
               <div className="text-xs text-slate-700 space-y-2.5 leading-relaxed">
                 <p>
-                  เว็บแอปนี้รองรับการติดตั้งลง Desktop (Windows / macOS) เป็นไอคอนโปรแกรมแยกต่างหาก และซิงก์ข้อมูลออนไลน์กับเซิร์ฟเวอร์กลางตลอดเวลา:
+                  เว็บแอปนี้รองรับการติดตั้งลง Desktop (Windows / macOS) เป็นไอคอนโปรแกรมแยกต่างหาก และซิงก์ข้อมูลออนไลน์กับฐานข้อมูล Firebase ตลอดเวลา:
                 </p>
                 <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
                   <p>
@@ -88,7 +88,7 @@ export function PWAInstallButton({ compact = false }: PWAInstallButtonProps) {
                   </p>
                 </div>
                 <p className="text-[11px] text-slate-500">
-                  หมายเหตุ: ปุ่มติดตั้ง 1 คลิกอัตโนมัติจะทำงานเมื่อเปิดผ่าน HTTPS หรือ localhost (กรณีเข้าผ่าน IP ภายใน LAN สามารถสั่งติดตั้งผ่านเมนู Edge/Chrome ด้านบนได้ทันที)
+                  หมายเหตุ: ปุ่มติดตั้ง 1 คลิกอัตโนมัติจะทำงานเมื่อเปิดผ่าน HTTPS หรือ localhost และต้องเชื่อมต่ออินเทอร์เน็ตเพื่อเข้าสู่ระบบและซิงก์ข้อมูลกับ Firebase
                 </p>
               </div>
             )}

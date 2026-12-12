@@ -1,8 +1,5 @@
 import type { RequisitionLineItem, RequisitionStatus, UserRole } from './types.ts';
 
-export const RM_DATA_FOLDER = 'V:\\7. DATA raw material\\RM';
-export const COMPANY_SERVER_FOLDER = 'V:\\7. DATA raw material\\RM\\server';
-
 export const UNIT_OPTIONS = [
   'KG',
   'g',
@@ -118,7 +115,7 @@ export const ROLE_LABELS: Record<UserRole, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<UserRole, string> = {
-  admin: 'จัดการผู้ใช้งาน สิทธิ์ระบบ โฟลเดอร์แม่ข่าย สำรองข้อมูล และอนุมัติ/จัดการใบเบิกทั้งหมด',
+  admin: 'จัดการผู้ใช้งาน สิทธิ์ระบบ ดาวน์โหลดไฟล์สำรองข้อมูลจาก Firebase และอนุมัติ/จัดการใบเบิกทั้งหมด',
   warehouse: 'เพิ่ม/แก้ไขฐานข้อมูลวัตถุดิบ จ่ายวัตถุดิบ ระบุ LOT ปริ้นสติ๊กเกอร์ และลงชื่อผู้ชั่งเตรียม/ผู้จ่าย',
   production: 'ค้นหาตรวจสอบวัตถุดิบ สร้างใบเบิกวัตถุดิบ ระบุจำนวนเบิก อนุมัติ ระบุ MAC 5 และพิมพ์เอกสาร',
   qa: 'ตรวจสอบและอนุมัติใบเบิกวัตถุดิบ ลงชื่อ QA Line และผู้ตรวจสอบท้ายเอกสาร',

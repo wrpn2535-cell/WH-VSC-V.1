@@ -11,6 +11,17 @@ export interface PublicUser {
   updatedAt: string;
 }
 
+export interface AllowedEmailEntry {
+  emailKey: string;
+  email: string;
+  role: UserRole;
+  department: string;
+  active: boolean;
+  addedBy: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface MaterialItem {
   id: string;
   code: string;

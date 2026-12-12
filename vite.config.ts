@@ -34,7 +34,7 @@ export default defineConfig(() => {
                 name: 'ระบบใบเบิกวัตถุดิบทางตรง FM-WH-002',
                 short_name: 'FM-WH-002',
                 description:
-                  'ระบบใบเบิกวัตถุดิบทางตรง FM-WH-002 Rev.03 ออนไลน์บนเซิร์ฟเวอร์กลางเดียวกัน',
+                  'ระบบใบเบิกวัตถุดิบทางตรง FM-WH-002 Rev.03 ออนไลน์ผ่านฐานข้อมูล Firebase',
                 theme_color: '#0f172a',
                 background_color: '#f8fafc',
                 display: 'standalone',

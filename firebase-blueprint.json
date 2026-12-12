@@ -2,7 +2,7 @@
   "entities": {
     "UserProfile": {
       "title": "UserProfile",
-      "description": "Authenticated Google user profile linked to company backup access.",
+      "description": "Authenticated Google user profile and company role stored exclusively in Firebase Firestore.",
       "type": "object",
       "properties": {
         "uid": {
@@ -21,10 +21,17 @@
           "minLength": 1,
           "maxLength": 120
         },
+        "department": {
+          "type": "string",
+          "maxLength": 120
+        },
         "role": {
           "type": "string",
-          "enum": ["member", "admin"],
+          "enum": ["admin", "warehouse", "production", "qa"],
           "maxLength": 20
+        },
+        "active": {
+          "type": "boolean"
         },
         "createdAt": {
           "type": "string",
@@ -35,7 +42,7 @@
           "format": "date-time"
         }
       },
-      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+      "required": ["uid", "email", "displayName", "department", "role", "active", "createdAt", "updatedAt"]
     },
     "AdminGrant": {
       "title": "AdminGrant",
@@ -65,9 +72,331 @@
       },
       "required": ["uid", "email", "grantedBy", "createdAt"]
     },
+    "AllowedEmailDoc": {
+      "title": "AllowedEmailDoc",
+      "description": "Admin-managed allowlist granting specific company Google emails access and pre-assigned roles.",
+      "type": "object",
+      "properties": {
+        "emailKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "warehouse", "production", "qa"],
+          "maxLength": 20
+        },
+        "department": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["emailKey", "email", "role", "department", "active", "addedBy", "createdAt", "updatedAt"]
+    },
+    "MaterialItemDoc": {
+      "title": "MaterialItemDoc",
+      "description": "Raw material catalog additions and updates managed by Warehouse and Admin in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "stockQty": {
+          "type": "number"
+        },
+        "minStock": {
+          "type": "number"
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "code",
+        "name",
+        "unit",
+        "category",
+        "stockQty",
+        "minStock",
+        "location",
+        "notes",
+        "active",
+        "updatedByUid",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CounterDoc": {
+      "title": "CounterDoc",
+      "description": "Atomic sequential counter for generating FM-WH-002 document numbers.",
+      "type": "object",
+      "properties": {
+        "counterId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nextSeq": {
+          "type": "integer"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["counterId", "nextSeq", "updatedBy", "updatedAt"]
+    },
+    "RequisitionDoc": {
+      "title": "RequisitionDoc",
+      "description": "Direct raw material requisition FM-WH-002 stored in Firebase Firestore with owner and MAC 5 warehouse gate.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "docNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "issueDate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "departmentType": {
+          "type": "string",
+          "enum": ["production", "rd", "other"],
+          "maxLength": 20
+        },
+        "departmentOther": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "mac5DocNo": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "hasMac5": {
+          "type": "boolean"
+        },
+        "mac5Job": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "productCode": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "forProductName": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "produceQty": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "chartOrderQty": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "productionRef": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "formVariant": {
+          "type": "string",
+          "enum": ["long", "short"],
+          "maxLength": 20
+        },
+        "items": {
+          "type": "array"
+        },
+        "remark": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "pending_approval", "approved", "issued", "qa_verified", "cancelled"],
+          "maxLength": 30
+        },
+        "signatures": {
+          "type": "object"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "docNumber",
+        "issueDate",
+        "departmentType",
+        "departmentOther",
+        "mac5DocNo",
+        "hasMac5",
+        "mac5Job",
+        "productCode",
+        "forProductName",
+        "produceQty",
+        "chartOrderQty",
+        "productionRef",
+        "formVariant",
+        "items",
+        "remark",
+        "status",
+        "signatures",
+        "createdBy",
+        "createdByName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLogDoc": {
+      "title": "AuditLogDoc",
+      "description": "Immutable operational audit log stored in Firebase Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "username": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        }
+      },
+      "required": ["id", "timestamp", "userId", "username", "role", "action", "target", "detail"]
+    },
     "BackupSnapshot": {
       "title": "BackupSnapshot",
-      "description": "Metadata document for a full system backup synced from V:\\7. DATA raw material\\RM to Firebase Firestore.",
+      "description": "Metadata document for an Admin-triggered cloud backup snapshot stored in Firebase Firestore.",
       "type": "object",
       "properties": {
         "backupId": {
@@ -183,7 +512,7 @@
       "schema": {
         "$ref": "#/entities/UserProfile"
       },
-      "description": "Private user profiles keyed by Firebase Auth UID (owner or admin access only)."
+      "description": "Private user profiles and roles keyed by Firebase Auth UID (owner or admin access only)."
     },
     "/admins/{userId}": {
       "schema": {
@@ -191,11 +520,41 @@
       },
       "description": "Administrator privilege registry checked by Firestore security rules."
     },
+    "/allowedEmails/{emailKey}": {
+      "schema": {
+        "$ref": "#/entities/AllowedEmailDoc"
+      },
+      "description": "Pre-approved Google email allowlist controlled exclusively by Admin."
+    },
+    "/materials/{materialId}": {
+      "schema": {
+        "$ref": "#/entities/MaterialItemDoc"
+      },
+      "description": "Raw material catalog additions and stock edits managed by Warehouse and Admin."
+    },
+    "/counters/{counterId}": {
+      "schema": {
+        "$ref": "#/entities/CounterDoc"
+      },
+      "description": "Atomic sequential document number counters."
+    },
+    "/requisitions/{requisitionId}": {
+      "schema": {
+        "$ref": "#/entities/RequisitionDoc"
+      },
+      "description": "Direct raw material requisitions (owner private history; shared with Warehouse once MAC 5 is entered)."
+    },
+    "/auditLogs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AuditLogDoc"
+      },
+      "description": "Immutable operational audit logs readable by Admin."
+    },
     "/backups/{backupId}": {
       "schema": {
         "$ref": "#/entities/BackupSnapshot"
       },
-      "description": "Cloud backup snapshots mirrored alongside V:\\7. DATA raw material\\RM."
+      "description": "Admin cloud backup snapshots stored in Firebase Firestore."
     },
     "/backups/{backupId}/chunks/{chunkId}": {
       "schema": {

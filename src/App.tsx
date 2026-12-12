@@ -4,14 +4,13 @@ import {
   FilePlus2,
   FileText,
   History,
-  KeyRound,
   LogOut,
   Menu,
   PackageSearch,
   Users,
   X,
 } from 'lucide-react';
-import { api, setAuthToken } from './api.ts';
+import { api } from './api.ts';
 import { AuthGate } from './components/AuthGate.tsx';
 import { FirebaseErrorBoundary } from './components/FirebaseErrorBoundary.tsx';
 import { FmWh002Document } from './components/FmWh002Document.tsx';
@@ -41,16 +40,13 @@ const TAB_TITLES: Record<ActiveTab, string> = {
   builder: 'สร้างใบเบิกวัตถุดิบทางตรง (FM-WH-002)',
   history: 'ประวัติการเบิกและส่งออก Excel',
   materials: 'ค้นหาและจัดการรายการวัตถุดิบคลังสินค้า',
-  server: 'โฟลเดอร์เครื่องแม่ข่ายและระบบสำรองข้อมูลรายวัน',
+  server: 'สำรองและดาวน์โหลดข้อมูล Firebase (Admin)',
   users: 'จัดการผู้ใช้งานและสิทธิ์ความปลอดภัย',
 };
 
 export default function App() {
-  const [bootChecked, setBootChecked] = useState(false);
-  const [bootError, setBootError] = useState('');
-  const [serverUrlInput, setServerUrlInput] = useState(() => api.getServerBaseUrl());
-  const [needsBootstrap, setNeedsBootstrap] = useState(false);
-  const [hasEnvAdminPasscode, setHasEnvAdminPasscode] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
+  const [authError, setAuthError] = useState('');
   const [currentUser, setCurrentUser] = useState<PublicUser | null>(null);
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('builder');
@@ -68,29 +64,14 @@ export default function App() {
   const [printTarget, setPrintTarget] = useState<RequisitionRecord | null>(null);
   const [stickerPrintTarget, setStickerPrintTarget] = useState<MaterialStickerData[] | null>(null);
 
-  // Change password modal
-  const [pwdModalOpen, setPwdModalOpen] = useState(false);
-  const [currentPwd, setCurrentPwd] = useState('');
-  const [newPwd, setNewPwd] = useState('');
-  const [pwdMsg, setPwdMsg] = useState('');
-  const [pwdSaving, setPwdSaving] = useState(false);
-
-  const refreshAuthStatus = useCallback(async () => {
-    setBootError('');
-    try {
-      const status = await api.getAuthStatus();
-      setNeedsBootstrap(status.needsBootstrap);
-      setHasEnvAdminPasscode(status.hasEnvAdminPasscode);
-    } catch (err) {
-      setBootError(err instanceof Error ? err.message : 'ไม่สามารถเชื่อมต่อเครื่องแม่ข่ายได้');
-    } finally {
-      setBootChecked(true);
-    }
-  }, []);
-
   useEffect(() => {
-    void refreshAuthStatus();
-  }, [refreshAuthStatus]);
+    const unsubscribe = api.subscribeSession((state) => {
+      setAuthReady(state.ready);
+      setCurrentUser(state.user);
+      setAuthError(state.error || '');
+    });
+    return unsubscribe;
+  }, []);
 
   const loadMaterials = useCallback(async (silent = false) => {
     if (!silent) setMaterialsLoading(true);
@@ -99,7 +80,7 @@ export default function App() {
       setMaterials(res.materials);
       setCategories(res.categories);
     } catch {
-      // handled gracefully in UI
+      // surfaced in UI if needed
     } finally {
       if (!silent) setMaterialsLoading(false);
     }
@@ -111,7 +92,7 @@ export default function App() {
       const res = await api.getRequisitions();
       setRequisitions(res.requisitions);
     } catch {
-      // handled gracefully in UI
+      // surfaced in UI if needed
     } finally {
       if (!silent) setRequisitionsLoading(false);
     }
@@ -146,7 +127,7 @@ export default function App() {
         void loadMaterials(true);
         void loadRequisitions(true);
       }
-    }, 15000);
+    }, 30000);
     return () => {
       window.removeEventListener('focus', handleSyncNow);
       window.removeEventListener('online', handleSyncNow);
@@ -154,9 +135,8 @@ export default function App() {
     };
   }, [currentUser, loadMaterials, loadRequisitions]);
 
-  function handleLogout() {
-    api.logout();
-    setAuthToken(null);
+  async function handleLogout() {
+    await api.logout();
     setCurrentUser(null);
     setDraftRecord(null);
     setBuilderNotice(null);
@@ -165,7 +145,6 @@ export default function App() {
     setMaterials([]);
     setRequisitions([]);
     setActiveTab('builder');
-    void refreshAuthStatus();
   }
 
   function handleCopyRequisition(source: RequisitionRecord) {
@@ -242,105 +221,10 @@ export default function App() {
     setActiveTab('builder');
   }
 
-  async function handleChangePassword(e: React.FormEvent) {
-    e.preventDefault();
-    setPwdMsg('');
-    setPwdSaving(true);
-    try {
-      await api.changePassword({ currentPassword: currentPwd, newPassword: newPwd });
-      setPwdModalOpen(false);
-      setCurrentPwd('');
-      setNewPwd('');
-    } catch (err) {
-      setPwdMsg(err instanceof Error ? err.message : 'เปลี่ยนรหัสผ่านไม่สำเร็จ');
-    } finally {
-      setPwdSaving(false);
-    }
-  }
-
-  if (!bootChecked) {
+  if (!authReady) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center text-sm text-slate-600">
-        กำลังเชื่อมต่อระบบ...
-      </div>
-    );
-  }
-
-  if (bootError) {
-    return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
-        <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-          <div className="text-center space-y-1.5">
-            <div className="text-sm font-bold text-rose-700">{bootError}</div>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              หากขึ้น <span className="font-mono-tabular font-semibold">404</span> แสดงว่า URL
-              ที่เปิดอยู่แสดงเฉพาะหน้าเว็บ (ยังไม่ได้รันไฟล์เซิร์ฟเวอร์กลาง{' '}
-              <span className="font-mono-tabular">server.ts</span> /{' '}
-              <span className="font-mono-tabular">server.cjs</span>)
-            </p>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              api.setServerBaseUrl(serverUrlInput);
-              void refreshAuthStatus();
-            }}
-            className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-2.5 text-left"
-          >
-            <label className="block text-xs font-semibold text-slate-800">
-              เชื่อมต่อ URL ของ Node.js Server กลาง (ถ้ามี)
-            </label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={serverUrlInput}
-                onChange={(e) => setServerUrlInput(e.target.value)}
-                placeholder="เช่น http://192.168.1.100:3000"
-                className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-md font-mono-tabular focus:outline-none focus:border-slate-900"
-              />
-              <button
-                type="submit"
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-md shrink-0 cursor-pointer"
-              >
-                เชื่อมต่อ
-              </button>
-            </div>
-            {api.getServerBaseUrl() ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setServerUrlInput('');
-                  api.setServerBaseUrl('');
-                  void refreshAuthStatus();
-                }}
-                className="text-[11px] text-slate-500 hover:text-slate-900 underline cursor-pointer"
-              >
-                ล้างค่า URL ที่ตั้งไว้ (ใช้เซิร์ฟเวอร์ปัจจุบัน)
-              </button>
-            ) : null}
-          </form>
-
-          <div className="flex flex-col sm:flex-row gap-2">
-            <button
-              type="button"
-              onClick={() => void refreshAuthStatus()}
-              className="flex-1 px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-lg cursor-pointer"
-            >
-              ลองเชื่อมต่อใหม่
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                api.enableStandaloneMode();
-                void refreshAuthStatus();
-              }}
-              className="flex-1 px-4 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
-            >
-              ใช้โหมดโฟลเดอร์กลาง (V:\7. DATA raw material\RM)
-            </button>
-          </div>
-        </div>
+        กำลังเชื่อมต่อระบบ Firebase...
       </div>
     );
   }
@@ -348,11 +232,9 @@ export default function App() {
   if (!currentUser) {
     return (
       <AuthGate
-        needsBootstrap={needsBootstrap}
-        hasEnvAdminPasscode={hasEnvAdminPasscode}
-        onSharedFolderChanged={refreshAuthStatus}
+        initialError={authError}
         onAuthenticated={(user) => {
-          setNeedsBootstrap(false);
+          setAuthError('');
           setCurrentUser(user);
         }}
       />
@@ -380,9 +262,9 @@ export default function App() {
     },
     {
       id: 'server',
-      label: 'โฟลเดอร์และสำรองข้อมูล',
+      label: 'สำรองและดาวน์โหลดข้อมูล',
       icon: <Database className="w-4 h-4" />,
-      visible: currentUser.role === 'admin' || currentUser.role === 'warehouse',
+      visible: currentUser.role === 'admin',
     },
     {
       id: 'users',
@@ -439,31 +321,19 @@ export default function App() {
               <div className="text-slate-500 truncate mt-0.5">
                 {ROLE_LABELS[currentUser.role]}
               </div>
+              <div className="text-[11px] text-slate-400 truncate mt-0.5">
+                {currentUser.username}
+              </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              {currentUser.id !== 'env-admin' ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPwdMsg('');
-                    setPwdModalOpen(true);
-                  }}
-                  className="flex-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-md inline-flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>รหัสผ่าน</span>
-                </button>
-              ) : null}
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="flex-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>ออก</span>
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="w-full px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>ออกจากระบบ</span>
+            </button>
           </div>
         </aside>
 
@@ -516,7 +386,7 @@ export default function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={handleLogout}
+                  onClick={() => void handleLogout()}
                   className="w-full px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 rounded-lg"
                 >
                   ออกจากระบบ
@@ -541,7 +411,7 @@ export default function App() {
               </button>
               <div className="min-w-0">
                 <div className="text-xs text-slate-500 truncate">
-                  คลังวัตถุดิบและฝ่ายผลิต · ระบบออนไลน์เซิร์ฟเวอร์กลางเดียวกัน
+                  คลังวัตถุดิบและฝ่ายผลิต · ระบบฐานข้อมูลออนไลน์ Firebase Cloud
                 </div>
                 <h1 className="text-base font-bold text-slate-900 truncate">
                   {TAB_TITLES[activeTab]}
@@ -627,8 +497,7 @@ export default function App() {
               />
             ) : null}
 
-            {activeTab === 'server' &&
-            (currentUser.role === 'admin' || currentUser.role === 'warehouse') ? (
+            {activeTab === 'server' && currentUser.role === 'admin' ? (
               <ServerBackupPanel
                 userRole={currentUser.role}
                 onRestored={async () => {
@@ -641,71 +510,6 @@ export default function App() {
           </main>
         </div>
       </div>
-
-      {/* Change Password Modal */}
-      {pwdModalOpen ? (
-        <div className="no-print fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-sm w-full p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-bold text-slate-900">เปลี่ยนรหัสผ่านส่วนตัว</h3>
-              <button
-                type="button"
-                onClick={() => setPwdModalOpen(false)}
-                className="text-slate-400 hover:text-slate-700"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            {pwdMsg ? (
-              <div className="mb-3 p-2.5 bg-rose-50 border border-rose-200 rounded-lg text-xs text-rose-700">
-                {pwdMsg}
-              </div>
-            ) : null}
-            <form onSubmit={handleChangePassword} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  รหัสผ่านเดิม
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={currentPwd}
-                  onChange={(e) => setCurrentPwd(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  รหัสผ่านใหม่ (อย่างน้อย 8 ตัวอักษร)
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={newPwd}
-                  onChange={(e) => setNewPwd(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg"
-                />
-              </div>
-              <div className="pt-2 flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPwdModalOpen(false)}
-                  className="px-3.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
-                >
-                  ยกเลิก
-                </button>
-                <button
-                  type="submit"
-                  disabled={pwdSaving}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 rounded-lg"
-                >
-                  {pwdSaving ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่าน'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      ) : null}
 
       {/* Print-Only Exact FM-WH-002 / Sticker Document Container */}
       <div className="print-only-root hidden print:block">
