@@ -39,7 +39,7 @@ export function AuthGate({ initialError = '', onAuthenticated }: AuthGateProps) 
               ระบบใบเบิกวัตถุดิบทางตรง FM-WH-002
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              ระบบออนไลน์ฐานข้อมูลกลาง Firebase · ใช้งานได้ทุกเครื่อง
+              ระบบออนไลน์ฐานข้อมูลกลาง · ใช้งานได้ทุกเครื่อง
             </p>
           </div>
         </div>
@@ -67,7 +67,7 @@ export function AuthGate({ initialError = '', onAuthenticated }: AuthGateProps) 
           className="w-full py-3 px-4 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors flex items-center justify-center gap-2 cursor-pointer"
         >
           <LogIn className="w-4 h-4" />
-          <span>{submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบด้วย Google (Firebase)'}</span>
+          <span>{submitting ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบด้วย Google'}</span>
         </button>
 
         <div className="pt-4 border-t border-slate-100">

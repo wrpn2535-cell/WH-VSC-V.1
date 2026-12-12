@@ -64,6 +64,7 @@ export function RequisitionHistory({
 
   const [previewRecord, setPreviewRecord] = useState<RequisitionRecord | null>(null);
   const [stickerModalRecord, setStickerModalRecord] = useState<RequisitionRecord | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [exportingAll, setExportingAll] = useState(false);
   const [actionBusyId, setActionBusyId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
@@ -173,6 +174,7 @@ export function RequisitionHistory({
     setErrorMsg('');
     try {
       await api.deleteRequisition(rec.id);
+      setConfirmDeleteId((prev) => (prev === rec.id ? null : prev));
       if (previewRecord?.id === rec.id) {
         setPreviewRecord(null);
       }
@@ -353,8 +355,8 @@ export function RequisitionHistory({
                   const canPrintStickers =
                     currentUser.role === 'warehouse' || currentUser.role === 'admin';
                   const canDelete =
-                    rec.createdBy === currentUser.id &&
-                    (currentUser.role === 'admin' || rec.status === 'draft');
+                    currentUser.role === 'admin' ||
+                    (rec.createdBy === currentUser.id && rec.status === 'draft');
 
                   return (
                     <tr key={rec.id} className="hover:bg-slate-50/75 transition-colors">
@@ -507,15 +509,40 @@ export function RequisitionHistory({
                           ) : null}
 
                           {canDelete ? (
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() => handleDelete(rec)}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
-                              title="ลบเอกสาร"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            confirmDeleteId === rec.id ? (
+                              <span className="inline-flex items-center gap-1 ml-1">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => handleDelete(rec)}
+                                  className="px-2 py-1 text-[11px] font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded cursor-pointer"
+                                >
+                                  {isBusy ? 'กำลังลบ...' : 'ยืนยันลบ'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="px-1.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
+                                >
+                                  ยกเลิก
+                                </button>
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => setConfirmDeleteId(rec.id)}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded cursor-pointer"
+                                title={
+                                  currentUser.role === 'admin'
+                                    ? 'ลบใบเบิก (สิทธิ์ Admin)'
+                                    : 'ลบเอกสาร'
+                                }
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )
                           ) : null}
                         </div>
                       </td>
@@ -537,11 +564,57 @@ export function RequisitionHistory({
                 เอกสาร FM-WH-002 Rev.03 · {previewRecord.docNumber}
               </span>
               <span className="ml-3 text-xs text-slate-500">
-                ({previewRecord.formVariant === 'long' ? 'แบบยาว แนวตั้ง A4' : 'แบบสั้น แนวนอน A4'})
+                ({previewRecord.formVariant === 'long' ? 'แบบยาว แนวตั้ง A4' : 'แบบสั้น แนวนอน A5'})
               </span>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {currentUser.role === 'admin' || previewRecord.createdBy === currentUser.id ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = previewRecord;
+                    setPreviewRecord(null);
+                    onEditRequisition(target);
+                  }}
+                  className="px-3.5 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>แก้ไขใบเบิก</span>
+                </button>
+              ) : null}
+              {currentUser.role === 'admin' ||
+              (previewRecord.createdBy === currentUser.id && previewRecord.status === 'draft') ? (
+                confirmDeleteId === previewRecord.id ? (
+                  <span className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      disabled={actionBusyId === previewRecord.id}
+                      onClick={() => handleDelete(previewRecord)}
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 disabled:opacity-50 rounded-lg cursor-pointer"
+                    >
+                      {actionBusyId === previewRecord.id ? 'กำลังลบ...' : 'ยืนยันลบเอกสาร'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionBusyId === previewRecord.id}
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="px-2.5 py-1.5 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg cursor-pointer"
+                    >
+                      ยกเลิก
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(previewRecord.id)}
+                    className="px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>ลบเอกสาร</span>
+                  </button>
+                )
+              ) : null}
               <button
                 type="button"
                 onClick={() => {
@@ -592,7 +665,10 @@ export function RequisitionHistory({
               </button>
               <button
                 type="button"
-                onClick={() => setPreviewRecord(null)}
+                onClick={() => {
+                  setConfirmDeleteId(null);
+                  setPreviewRecord(null);
+                }}
                 className="p-1.5 text-slate-500 hover:text-slate-900 rounded-lg cursor-pointer"
               >
                 <X className="w-5 h-5" />

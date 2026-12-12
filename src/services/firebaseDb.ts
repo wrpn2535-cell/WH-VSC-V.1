@@ -115,6 +115,8 @@ function normalizeItems(rawItems: unknown): RequisitionLineItem[] {
   return cleaned.slice(0, 100).map((item, i) => ({ ...item, lineNo: i + 1 }));
 }
 
+const sessionProfileCache = new Map<string, PublicUser>();
+
 function requireVerifiedFirebaseUser(): FirebaseUser {
   const u = auth.currentUser;
   if (!u) {
@@ -124,6 +126,33 @@ function requireVerifiedFirebaseUser(): FirebaseUser {
     throw new Error('บัญชี Google นี้ยังไม่ได้ยืนยันอีเมล');
   }
   return u;
+}
+
+async function requireFreshFirebaseAuth(): Promise<FirebaseUser> {
+  await auth.authStateReady();
+  const u = requireVerifiedFirebaseUser();
+  try {
+    await u.getIdToken();
+  } catch {
+    sessionProfileCache.clear();
+    await signOut(auth).catch(() => undefined);
+    throw new Error('เซสชัน Google หมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+  }
+  if (!auth.currentUser || auth.currentUser.uid !== u.uid) {
+    throw new Error('กรุณาเข้าสู่ระบบด้วยบัญชี Google ก่อนใช้งาน');
+  }
+  return auth.currentUser;
+}
+
+function handleAuthGuardedFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null
+): never {
+  if (!auth.currentUser) {
+    throw new Error('ออกจากระบบแล้ว กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+  }
+  handleFirestoreError(error, operationType, path);
 }
 
 function mapUserDoc(uid: string, data: Record<string, unknown>): PublicUser {
@@ -171,18 +200,35 @@ async function loadWhitelistMatch(email: string): Promise<AllowedEmailEntry | nu
 
 const pendingProfileLoads = new Map<string, Promise<PublicUser>>();
 
-async function ensureAndLoadUserProfile(fbUser: FirebaseUser): Promise<PublicUser> {
+async function ensureAndLoadUserProfile(fbUser: FirebaseUser, forceRefresh = false): Promise<PublicUser> {
   if (!fbUser.emailVerified) {
     throw new Error('บัญชี Google นี้ยังไม่ได้ยืนยันอีเมล จึงไม่สามารถเข้าสู่ระบบได้');
   }
 
   const uid = sanitizeId(fbUser.uid);
+  if (!forceRefresh) {
+    const cached = sessionProfileCache.get(uid);
+    if (cached && auth.currentUser?.uid === fbUser.uid) {
+      return cached;
+    }
+  }
+
   const existingPromise = pendingProfileLoads.get(uid);
   if (existingPromise) {
     return existingPromise;
   }
 
   const loadPromise = (async (): Promise<PublicUser> => {
+    await auth.authStateReady();
+    if (!auth.currentUser || auth.currentUser.uid !== fbUser.uid) {
+      throw new Error('ออกจากระบบแล้ว กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+    }
+    try {
+      await fbUser.getIdToken();
+    } catch {
+      throw new Error('เซสชัน Google หมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง');
+    }
+
     const email = sanitizeText(fbUser.email || '', 200);
     const normalizedEmail = email.toLowerCase();
     const isPrimaryAdmin = normalizedEmail === ADMIN_EMAIL;
@@ -193,7 +239,7 @@ async function ensureAndLoadUserProfile(fbUser: FirebaseUser): Promise<PublicUse
     try {
       snap = await getDoc(userRef);
     } catch (error) {
-      handleFirestoreError(error, OperationType.GET, userPath);
+      handleAuthGuardedFirestoreError(error, OperationType.GET, userPath);
     }
 
     if (!snap.exists()) {
@@ -253,7 +299,7 @@ async function ensureAndLoadUserProfile(fbUser: FirebaseUser): Promise<PublicUse
       }
 
       const nowIso = new Date().toISOString();
-      return {
+      const createdProfile: PublicUser = {
         id: uid,
         username: email || uid,
         displayName,
@@ -263,6 +309,8 @@ async function ensureAndLoadUserProfile(fbUser: FirebaseUser): Promise<PublicUse
         createdAt: nowIso,
         updatedAt: nowIso,
       };
+      sessionProfileCache.set(uid, createdProfile);
+      return createdProfile;
     }
 
     const profile = mapUserDoc(uid, snap.data());
@@ -323,6 +371,7 @@ async function ensureAndLoadUserProfile(fbUser: FirebaseUser): Promise<PublicUse
       }
     }
 
+    sessionProfileCache.set(uid, profile);
     return profile;
   })();
 
@@ -365,14 +414,21 @@ export function subscribeFirebaseSession(
 ): () => void {
   return onAuthStateChanged(auth, (fbUser) => {
     if (!fbUser) {
+      sessionProfileCache.clear();
       callback({ ready: true, user: null });
       return;
     }
-    void ensureAndLoadUserProfile(fbUser)
+    void ensureAndLoadUserProfile(fbUser, true)
       .then((profile) => {
+        if (auth.currentUser?.uid !== fbUser.uid) {
+          sessionProfileCache.clear();
+          callback({ ready: true, user: null });
+          return;
+        }
         callback({ ready: true, user: profile });
       })
       .catch((err) => {
+        sessionProfileCache.clear();
         callback({
           ready: true,
           user: null,
@@ -384,12 +440,13 @@ export function subscribeFirebaseSession(
 
 export async function signInFirebaseAccount(): Promise<PublicUser> {
   const result = await signInWithPopup(auth, googleProvider);
-  const profile = await ensureAndLoadUserProfile(result.user);
+  const profile = await ensureAndLoadUserProfile(result.user, true);
   await appendAuditLog(profile, 'LOGIN', 'auth', `เข้าสู่ระบบด้วย Google (${profile.role})`);
   return profile;
 }
 
 export async function signOutFirebaseAccount(): Promise<void> {
+  sessionProfileCache.clear();
   await signOut(auth);
 }
 
@@ -645,7 +702,7 @@ function mapMaterialDoc(id: string, data: Record<string, unknown>): MaterialItem
 }
 
 async function loadMergedMaterials(): Promise<MaterialItem[]> {
-  requireVerifiedFirebaseUser();
+  await requireFreshFirebaseAuth();
   const seedList = buildSeedMaterials();
   const byId = new Map<string, MaterialItem>();
   seedList.forEach((m) => byId.set(m.id, m));
@@ -658,7 +715,7 @@ async function loadMergedMaterials(): Promise<MaterialItem[]> {
       byId.set(d.id, mapped);
     });
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleAuthGuardedFirestoreError(error, OperationType.LIST, path);
   }
 
   return Array.from(byId.values()).sort((a, b) => a.code.localeCompare(b.code));
@@ -951,7 +1008,7 @@ export async function getFirebaseRequisitions(params?: {
   dateFrom?: string;
   dateTo?: string;
 }): Promise<{ requisitions: RequisitionRecord[]; totalCount: number }> {
-  const fbUser = requireVerifiedFirebaseUser();
+  const fbUser = await requireFreshFirebaseAuth();
   const profile = await ensureAndLoadUserProfile(fbUser);
   const uid = sanitizeId(fbUser.uid);
   const path = 'requisitions';
@@ -960,7 +1017,7 @@ export async function getFirebaseRequisitions(params?: {
   try {
     if (profile.role === 'admin' || fbUser.email?.toLowerCase() === ADMIN_EMAIL) {
       const snap = await getDocs(
-        query(collection(db, 'requisitions'), orderBy('createdAt', 'desc'), limit(250))
+        query(collection(db, 'requisitions'), orderBy('createdAt', 'desc'), limit(500))
       );
       snap.docs.forEach((d) => recordsMap.set(d.id, mapRequisitionDoc(d.id, d.data())));
     } else if (profile.role === 'warehouse') {
@@ -984,7 +1041,7 @@ export async function getFirebaseRequisitions(params?: {
       ownSnap.docs.forEach((d) => recordsMap.set(d.id, mapRequisitionDoc(d.id, d.data())));
     }
   } catch (error) {
-    handleFirestoreError(error, OperationType.LIST, path);
+    handleAuthGuardedFirestoreError(error, OperationType.LIST, path);
   }
 
   const allVisible = Array.from(recordsMap.values()).sort((a, b) =>

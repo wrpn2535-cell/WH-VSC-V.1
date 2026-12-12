@@ -328,7 +328,7 @@ export function RequisitionBuilder({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              แบบสั้น (10 แถว · แนวนอน)
+              แบบสั้น (10 แถว · แนวนอน A5)
             </button>
             <button
               type="button"
@@ -339,7 +339,7 @@ export function RequisitionBuilder({
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              แบบยาว (22 แถว · แนวตั้ง)
+              แบบยาว (22 แถว · แนวตั้ง A4)
             </button>
           </div>
         </div>
@@ -470,29 +470,56 @@ export function RequisitionBuilder({
                 </h2>
                 <p className="text-xs text-slate-500">
                   {draftRecord.id
-                    ? `กำลังแก้ไขเลขที่ ${draftRecord.docNumber}`
+                    ? `กำลังแก้ไขเลขที่ ${draftRecord.docNumber}${
+                        draftRecord.createdBy !== currentUser.id
+                          ? ` · ผู้สร้างใบเบิก: ${draftRecord.createdByName || '-'}${
+                              currentUser.role === 'admin' ? ' (แก้ไขโดย Admin)' : ''
+                            }`
+                          : ''
+                      }`
                     : 'เลขที่ใบเบิกจะถูกสร้างอัตโนมัติเมื่อบันทึก (หรือระบุเองได้)'}
                 </p>
               </div>
-              <div className="sm:hidden flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => updateField('formVariant', 'short')}
-                  className={`px-2.5 py-1 text-xs rounded ${
-                    draftRecord.formVariant === 'short' ? 'bg-white font-semibold' : ''
-                  }`}
-                >
-                  แบบสั้น
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateField('formVariant', 'long')}
-                  className={`px-2.5 py-1 text-xs rounded ${
-                    draftRecord.formVariant === 'long' ? 'bg-white font-semibold' : ''
-                  }`}
-                >
-                  แบบยาว
-                </button>
+              <div className="flex flex-wrap items-center gap-2">
+                {draftRecord.id && currentUser.role === 'admin' ? (
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-slate-600">สถานะ (Admin):</span>
+                    <select
+                      value={draftRecord.status}
+                      onChange={(e) =>
+                        updateField('status', e.target.value as RequisitionStatus)
+                      }
+                      className="px-2.5 py-1 text-xs font-semibold bg-slate-50 border border-slate-300 rounded-lg focus:outline-none focus:border-slate-900 cursor-pointer"
+                    >
+                      <option value="draft">ฉบับร่าง</option>
+                      <option value="pending_approval">รออนุมัติ</option>
+                      <option value="approved">อนุมัติแล้ว</option>
+                      <option value="issued">จ่ายวัตถุดิบแล้ว</option>
+                      <option value="qa_verified">QA ตรวจสอบแล้ว</option>
+                      <option value="cancelled">ยกเลิก</option>
+                    </select>
+                  </div>
+                ) : null}
+                <div className="sm:hidden flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+                  <button
+                    type="button"
+                    onClick={() => updateField('formVariant', 'short')}
+                    className={`px-2.5 py-1 text-xs rounded ${
+                      draftRecord.formVariant === 'short' ? 'bg-white font-semibold' : ''
+                    }`}
+                  >
+                    แบบสั้น (A5)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateField('formVariant', 'long')}
+                    className={`px-2.5 py-1 text-xs rounded ${
+                      draftRecord.formVariant === 'long' ? 'bg-white font-semibold' : ''
+                    }`}
+                  >
+                    แบบยาว (A4)
+                  </button>
+                </div>
               </div>
             </div>
 

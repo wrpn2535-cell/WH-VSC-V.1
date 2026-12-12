@@ -31,9 +31,9 @@
 }
 
 .fm-document-sheet.variant-short {
-  width: 297mm;
-  min-height: 210mm;
-  padding: 9mm 11mm 9mm 11mm;
+  width: 210mm;
+  min-height: 148mm;
+  padding: 5mm 7mm 5mm 7mm;
 }
 
 /* 6.5 cm x 5.7 cm Warehouse Sticker Sheet */
@@ -84,6 +84,14 @@
   .fm-document-sheet:last-child {
     page-break-after: auto;
     break-after: auto;
+  }
+
+  .fm-document-sheet.variant-short {
+    width: 210mm !important;
+    height: 147.5mm !important;
+    min-height: 147.5mm !important;
+    max-height: 147.5mm !important;
+    overflow: hidden;
   }
 
   .sticker-sheet {

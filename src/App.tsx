@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { api } from './api.ts';
+import { auth } from './firebase.ts';
 import { AuthGate } from './components/AuthGate.tsx';
 import { FirebaseErrorBoundary } from './components/FirebaseErrorBoundary.tsx';
 import { FmWh002Document } from './components/FmWh002Document.tsx';
@@ -74,9 +75,11 @@ export default function App() {
   }, []);
 
   const loadMaterials = useCallback(async (silent = false) => {
+    if (!auth.currentUser) return;
     if (!silent) setMaterialsLoading(true);
     try {
       const res = await api.getMaterials({ includeInactive: true });
+      if (!auth.currentUser) return;
       setMaterials(res.materials);
       setCategories(res.categories);
     } catch {
@@ -87,9 +90,11 @@ export default function App() {
   }, []);
 
   const loadRequisitions = useCallback(async (silent = false) => {
+    if (!auth.currentUser) return;
     if (!silent) setRequisitionsLoading(true);
     try {
       const res = await api.getRequisitions();
+      if (!auth.currentUser) return;
       setRequisitions(res.requisitions);
     } catch {
       // surfaced in UI if needed
@@ -99,14 +104,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || !auth.currentUser) return;
     setDraftRecord((prev) => prev || createEmptyRequisitionDraft(currentUser));
     void loadMaterials();
     void loadRequisitions();
   }, [currentUser, loadMaterials, loadRequisitions]);
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || !auth.currentUser) return;
     if (activeTab === 'builder' || activeTab === 'materials') {
       void loadMaterials(true);
     } else if (activeTab === 'history') {
@@ -115,15 +120,16 @@ export default function App() {
   }, [activeTab, currentUser, loadMaterials, loadRequisitions]);
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || !auth.currentUser) return;
     const handleSyncNow = () => {
+      if (!auth.currentUser) return;
       void loadMaterials(true);
       void loadRequisitions(true);
     };
     window.addEventListener('focus', handleSyncNow);
     window.addEventListener('online', handleSyncNow);
     const intervalId = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && auth.currentUser) {
         void loadMaterials(true);
         void loadRequisitions(true);
       }
@@ -136,7 +142,6 @@ export default function App() {
   }, [currentUser, loadMaterials, loadRequisitions]);
 
   async function handleLogout() {
-    await api.logout();
     setCurrentUser(null);
     setDraftRecord(null);
     setBuilderNotice(null);
@@ -145,6 +150,7 @@ export default function App() {
     setMaterials([]);
     setRequisitions([]);
     setActiveTab('builder');
+    await api.logout();
   }
 
   function handleCopyRequisition(source: RequisitionRecord) {

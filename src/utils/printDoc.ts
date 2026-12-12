@@ -14,7 +14,7 @@ export function triggerFmPrint(variant: PrintVariant): void {
     variant === 'sticker'
       ? '6.5cm 5.7cm'
       : variant === 'short'
-      ? 'A4 landscape'
+      ? 'A5 landscape'
       : 'A4 portrait';
   styleEl.textContent = `
     @page {
