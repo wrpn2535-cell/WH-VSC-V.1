@@ -1,6 +1,6 @@
 import type { FormVariant } from '../types.ts';
 
-export type PrintVariant = FormVariant | 'sticker';
+export type PrintVariant = FormVariant | 'sticker' | 'manual';
 
 export function triggerFmPrint(variant: PrintVariant): void {
   const styleId = 'fm-wh-002-page-orientation';
@@ -16,10 +16,11 @@ export function triggerFmPrint(variant: PrintVariant): void {
       : variant === 'short'
       ? 'A5 landscape'
       : 'A4 portrait';
+  const pageMargin = variant === 'manual' ? '10mm' : '0';
   styleEl.textContent = `
     @page {
       size: ${pageSize};
-      margin: 0;
+      margin: ${pageMargin};
     }
   `;
   setTimeout(() => {

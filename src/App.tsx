@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  BookOpen,
   Database,
   FilePlus2,
   FileText,
@@ -26,6 +27,8 @@ import {
 import { RequisitionHistory } from './components/RequisitionHistory.tsx';
 import { ServerBackupPanel } from './components/ServerBackupPanel.tsx';
 import { StickerBatchDocument } from './components/StickerBatchDocument.tsx';
+import { type ManualSectionFilter, UserManualDocument } from './components/UserManualDocument.tsx';
+import { UserManualModal } from './components/UserManualModal.tsx';
 import { UserAdminPanel } from './components/UserAdminPanel.tsx';
 import { normalizeUnit, ROLE_LABELS } from './constants.ts';
 import type {
@@ -64,6 +67,8 @@ export default function App() {
   const [builderNotice, setBuilderNotice] = useState<string | null>(null);
   const [printTarget, setPrintTarget] = useState<RequisitionRecord | null>(null);
   const [stickerPrintTarget, setStickerPrintTarget] = useState<MaterialStickerData[] | null>(null);
+  const [manualOpen, setManualOpen] = useState(false);
+  const [manualPrintSection, setManualPrintSection] = useState<ManualSectionFilter | null>(null);
 
   useEffect(() => {
     const unsubscribe = api.subscribeSession((state) => {
@@ -147,6 +152,8 @@ export default function App() {
     setBuilderNotice(null);
     setPrintTarget(null);
     setStickerPrintTarget(null);
+    setManualOpen(false);
+    setManualPrintSection(null);
     setMaterials([]);
     setRequisitions([]);
     setActiveTab('builder');
@@ -337,6 +344,15 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setManualOpen(true)}
+              className="w-full px-2.5 py-1.5 text-xs font-semibold text-blue-800 bg-blue-50 hover:bg-blue-100 rounded-md inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>คู่มือการใช้งาน (PDF)</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => void handleLogout()}
               className="w-full px-2.5 py-1.5 text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-md inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
@@ -429,6 +445,14 @@ export default function App() {
             </div>
 
             <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setManualOpen(true)}
+                className="px-3 py-2 text-xs font-semibold text-blue-800 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition-colors inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              >
+                <BookOpen className="w-4 h-4 shrink-0" />
+                <span>คู่มือการใช้งาน (PDF)</span>
+              </button>
               <PWAInstallButton />
               {activeTab !== 'builder' ? (
                 <button
@@ -466,6 +490,7 @@ export default function App() {
                   await loadRequisitions(true);
                 }}
                 onPrintDirect={(rec) => {
+                  setManualPrintSection(null);
                   setStickerPrintTarget(null);
                   setPrintTarget(rec);
                 }}
@@ -485,10 +510,12 @@ export default function App() {
                 }}
                 onCopyRequisition={handleCopyRequisition}
                 onPrintDirect={(rec) => {
+                  setManualPrintSection(null);
                   setStickerPrintTarget(null);
                   setPrintTarget(rec);
                 }}
                 onPrintStickers={(stickers) => {
+                  setManualPrintSection(null);
                   setPrintTarget(null);
                   setStickerPrintTarget(stickers);
                 }}
@@ -520,9 +547,23 @@ export default function App() {
         </div>
       </div>
 
-      {/* Print-Only Exact FM-WH-002 / Sticker Document Container */}
+      {manualOpen ? (
+        <UserManualModal
+          defaultRole={currentUser.role}
+          onClose={() => setManualOpen(false)}
+          onRequestPrintManual={(section) => {
+            setPrintTarget(null);
+            setStickerPrintTarget(null);
+            setManualPrintSection(section);
+          }}
+        />
+      ) : null}
+
+      {/* Print-Only Exact FM-WH-002 / Sticker / User Manual Document Container */}
       <div className="print-only-root hidden print:block">
-        {stickerPrintTarget && stickerPrintTarget.length > 0 ? (
+        {manualPrintSection ? (
+          <UserManualDocument sectionFilter={manualPrintSection} />
+        ) : stickerPrintTarget && stickerPrintTarget.length > 0 ? (
           <StickerBatchDocument stickers={stickerPrintTarget} />
         ) : printTarget ? (
           <FmWh002Document requisition={printTarget} />

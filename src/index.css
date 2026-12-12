@@ -108,4 +108,30 @@
     page-break-after: auto;
     break-after: auto;
   }
+
+  .manual-print-root {
+    font-family: 'Sarabun', 'Plus Jakarta Sans', sans-serif;
+    color: #0f172a;
+    background: #ffffff !important;
+  }
+
+  .manual-section-card {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .manual-section-card:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .manual-avoid-break {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
 }
