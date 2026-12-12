@@ -321,7 +321,6 @@ service cloud.firestore {
         && data.docNumber.size() >= 1
         && data.docNumber.size() <= 80
         && data.issueDate is string
-        && data.issueDate.size() >= 1
         && data.issueDate.size() <= 40
         && data.departmentType is string
         && data.departmentType in ['production', 'rd', 'other']
@@ -364,9 +363,8 @@ service cloud.firestore {
         && data.createdBy.size() >= 1
         && data.createdBy.size() <= 128
         && data.createdByName is string
-        && data.createdByName.size() >= 1
         && data.createdByName.size() <= 120
-        && data.createdAt is timestamp
+        && (data.createdAt is timestamp || (data.createdAt is string && data.createdAt.size() <= 64))
         && data.updatedAt is timestamp;
     }
 
@@ -654,21 +652,51 @@ service cloud.firestore {
             existing().status != 'cancelled' && (
               (
                 existing().createdBy == request.auth.uid
-                && incoming().status in ['draft', 'pending_approval', 'approved', 'cancelled']
-                && (incoming().status != 'cancelled' || existing().status in ['draft', 'pending_approval'])
+                && (
+                  incoming().status == existing().status ||
+                  incoming().status in ['draft', 'pending_approval', 'approved'] ||
+                  (incoming().status == 'cancelled' && existing().status in ['draft', 'pending_approval']) ||
+                  (isWarehouse() && incoming().status in ['pending_approval', 'approved', 'issued']) ||
+                  (isQa() && incoming().status in ['approved', 'qa_verified'])
+                )
               ) ||
               (
                 isWarehouse()
                 && existing().hasMac5 == true
-                && existing().status in ['pending_approval', 'approved', 'issued']
-                && incoming().status in ['pending_approval', 'approved', 'issued']
-                && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'status', 'signatures', 'remark', 'updatedAt'])
+                && (
+                  incoming().status == existing().status ||
+                  (
+                    existing().status in ['pending_approval', 'approved', 'issued']
+                    && incoming().status in ['pending_approval', 'approved', 'issued']
+                  )
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'items',
+                  'status',
+                  'signatures',
+                  'remark',
+                  'customTotalQty',
+                  'customTotalUnit',
+                  'customTotalSets',
+                  'updatedAt'
+                ])
               ) ||
               (
                 isQa()
                 && existing().status in ['pending_approval', 'approved', 'issued', 'qa_verified']
-                && incoming().status in ['approved', 'qa_verified']
-                && incoming().diff(existing()).affectedKeys().hasOnly(['items', 'status', 'signatures', 'updatedAt'])
+                && (
+                  incoming().status == existing().status ||
+                  incoming().status in ['approved', 'qa_verified']
+                )
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'items',
+                  'status',
+                  'signatures',
+                  'customTotalQty',
+                  'customTotalUnit',
+                  'customTotalSets',
+                  'updatedAt'
+                ])
               )
             )
           )

@@ -447,14 +447,20 @@ export function RequisitionHistory({
                             <span>คัดลอกเบิกใหม่</span>
                           </button>
 
-                          <button
-                            type="button"
-                            onClick={() => onEditRequisition(rec)}
-                            className="p-1.5 text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
-                            title="แก้ไขใบเบิก"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
+                          {currentUser.role === 'admin' || rec.status !== 'cancelled' ? (
+                            <button
+                              type="button"
+                              onClick={() => onEditRequisition(rec)}
+                              className="p-1.5 text-slate-600 hover:bg-slate-100 rounded cursor-pointer"
+                              title={
+                                currentUser.role === 'admin'
+                                  ? 'แก้ไขใบเบิก (Admin)'
+                                  : 'แก้ไขใบเบิก'
+                              }
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          ) : null}
 
                           {canPrintStickers ? (
                             <button

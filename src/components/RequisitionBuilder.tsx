@@ -119,7 +119,13 @@ export function RequisitionBuilder({
       draftRecord.customTotalSets?.trim()
   );
 
+  const isLockedCancelled =
+    Boolean(draftRecord.id) &&
+    draftRecord.status === 'cancelled' &&
+    currentUser.role !== 'admin';
+
   const canApproveCurrent =
+    !isLockedCancelled &&
     Boolean(draftRecord.id) &&
     (draftRecord.createdBy === currentUser.id ||
       currentUser.role === 'qa' ||
@@ -387,29 +393,40 @@ export function RequisitionBuilder({
             </button>
           ) : null}
 
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() => saveRequisition('draft')}
-            className="px-3.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <Save className="w-3.5 h-3.5" />
-            <span>บันทึกฉบับร่าง</span>
-          </button>
+          {!isLockedCancelled &&
+          (!draftRecord.id ||
+            draftRecord.createdBy === currentUser.id ||
+            currentUser.role === 'admin') ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => saveRequisition('draft')}
+              className="px-3.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <Save className="w-3.5 h-3.5" />
+              <span>บันทึกฉบับร่าง</span>
+            </button>
+          ) : null}
 
-          <button
-            type="button"
-            disabled={saving}
-            onClick={() =>
-              saveRequisition(
-                draftRecord.status === 'draft' ? 'pending_approval' : draftRecord.status
-              )
-            }
-            className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>{saving ? 'กำลังบันทึก...' : 'บันทึกใบเบิกวัตถุดิบ'}</span>
-          </button>
+          {!isLockedCancelled ? (
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() =>
+                saveRequisition(
+                  draftRecord.status === 'draft' ? 'pending_approval' : draftRecord.status
+                )
+              }
+              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 disabled:opacity-50 rounded-lg transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>{saving ? 'กำลังบันทึก...' : 'บันทึกใบเบิกวัตถุดิบ'}</span>
+            </button>
+          ) : (
+            <span className="px-3 py-2 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg">
+              ใบเบิกถูกยกเลิกแล้ว (เฉพาะ Admin แก้ไขได้)
+            </span>
+          )}
 
           {canApproveCurrent ? (
             <button

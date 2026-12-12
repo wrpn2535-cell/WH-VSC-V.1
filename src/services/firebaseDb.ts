@@ -1341,6 +1341,27 @@ export async function updateFirebaseRequisition(
   const nextRemark =
     payload.remark !== undefined ? sanitizeText(payload.remark, 600) : current.remark;
 
+  const rawExisting = snap.data() as Record<string, unknown>;
+  const preservedCreatedAt = rawExisting.createdAt ?? serverTimestamp();
+  const preservedCreatedBy = sanitizeText(rawExisting.createdBy, 128) || current.createdBy || uid;
+  const preservedCreatedByName =
+    sanitizeText(rawExisting.createdByName, 120) ||
+    current.createdByName ||
+    profile.displayName.slice(0, 120) ||
+    'ผู้ใช้งาน';
+  const preservedDocNumber = sanitizeText(rawExisting.docNumber, 80) || current.docNumber || safeId;
+
+  const customTotalPatch: Record<string, string> = {};
+  if (payload.customTotalQty !== undefined) {
+    customTotalPatch.customTotalQty = sanitizeText(String(payload.customTotalQty), 80);
+  }
+  if (payload.customTotalUnit !== undefined) {
+    customTotalPatch.customTotalUnit = sanitizeText(String(payload.customTotalUnit), 40);
+  }
+  if (payload.customTotalSets !== undefined) {
+    customTotalPatch.customTotalSets = sanitizeText(String(payload.customTotalSets), 80);
+  }
+
   try {
     if (!isAdmin && !isOwner && profile.role === 'warehouse') {
       await updateDoc(reqRef, {
@@ -1348,6 +1369,7 @@ export async function updateFirebaseRequisition(
         status: nextStatus,
         signatures: nextSignatures,
         remark: nextRemark,
+        ...customTotalPatch,
         updatedAt: serverTimestamp(),
       });
     } else if (!isAdmin && !isOwner && profile.role === 'qa') {
@@ -1355,11 +1377,27 @@ export async function updateFirebaseRequisition(
         items,
         status: nextStatus,
         signatures: nextSignatures,
+        ...customTotalPatch,
         updatedAt: serverTimestamp(),
       });
     } else {
-      await updateDoc(reqRef, {
-        issueDate: sanitizeText(payload.issueDate, 40) || current.issueDate,
+      const nextCustomQty =
+        payload.customTotalQty !== undefined
+          ? sanitizeText(String(payload.customTotalQty), 80)
+          : current.customTotalQty || '';
+      const nextCustomUnit =
+        payload.customTotalUnit !== undefined
+          ? sanitizeText(String(payload.customTotalUnit), 40)
+          : current.customTotalUnit || '';
+      const nextCustomSets =
+        payload.customTotalSets !== undefined
+          ? sanitizeText(String(payload.customTotalSets), 80)
+          : current.customTotalSets || '';
+
+      await setDoc(reqRef, {
+        id: safeId,
+        docNumber: preservedDocNumber,
+        issueDate: sanitizeText(payload.issueDate, 40) || current.issueDate || formatTodayBuddhistDate(),
         departmentType: VALID_DEPTS.includes(payload.departmentType as DepartmentType)
           ? (payload.departmentType as DepartmentType)
           : current.departmentType,
@@ -1389,18 +1427,9 @@ export async function updateFirebaseRequisition(
           payload.chartOrderQty !== undefined
             ? sanitizeText(String(payload.chartOrderQty), 80)
             : current.chartOrderQty,
-        customTotalQty:
-          payload.customTotalQty !== undefined
-            ? sanitizeText(String(payload.customTotalQty), 80)
-            : current.customTotalQty || '',
-        customTotalUnit:
-          payload.customTotalUnit !== undefined
-            ? sanitizeText(String(payload.customTotalUnit), 40)
-            : current.customTotalUnit || '',
-        customTotalSets:
-          payload.customTotalSets !== undefined
-            ? sanitizeText(String(payload.customTotalSets), 80)
-            : current.customTotalSets || '',
+        customTotalQty: nextCustomQty,
+        customTotalUnit: nextCustomUnit,
+        customTotalSets: nextCustomSets,
         productionRef:
           payload.productionRef !== undefined
             ? sanitizeText(payload.productionRef, 240)
@@ -1412,6 +1441,9 @@ export async function updateFirebaseRequisition(
         remark: nextRemark,
         status: nextStatus,
         signatures: nextSignatures,
+        createdBy: preservedCreatedBy,
+        createdByName: preservedCreatedByName,
+        createdAt: preservedCreatedAt,
         updatedAt: serverTimestamp(),
       });
     }
